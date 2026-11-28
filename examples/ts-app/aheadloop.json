@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "project": {"id": "ts-app"},
+  "defaults": {"image": "node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a",
+               "timeout_seconds": 600, "cpus": 2, "memory_mb": 2048, "network": "none"},
+  "checks": [
+    {"name": "deps", "kind": "dependencies", "network": "bridge", "inputs": ["package.json", "package-lock.json"], "reuse": "in_flight",
+     "run": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+     "env": {"npm_config_cache": "/tmp/npm", "npm_config_update_notifier": "false"},
+     "outputs": [{"name": "node_modules", "path": "node_modules/", "max_mb": 512}]},
+    {"name": "typecheck", "uses": [{"artifact": "deps.node_modules", "path": "node_modules/"}],
+     "inputs": ["package.json", "tsconfig.json", "src/", "test/"], "reuse": "result",
+     "run": ["node", "node_modules/typescript/bin/tsc", "-p", "tsconfig.json"]},
+    {"name": "test", "uses": [{"artifact": "deps.node_modules", "path": "node_modules/"}],
+     "inputs": ["package.json", "tsconfig.json", "tsconfig.test.json", "src/", "test/"], "reuse": "result",
+     "run": ["sh", "-c", "node node_modules/typescript/bin/tsc -p tsconfig.test.json && node --test 'test-dist/test/*.test.js'"]},
+    {"name": "build", "uses": [{"artifact": "deps.node_modules", "path": "node_modules/"}],
+     "inputs": ["package.json", "tsconfig.json", "tsconfig.build.json", "src/"], "reuse": "result",
+     "run": ["node", "node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"],
+     "outputs": [{"name": "dist", "path": "dist/", "max_mb": 64}]},
+    {"name": "smoke", "uses": [{"artifact": "build.dist", "path": "/artifacts/dist"}], "inputs": ["package.json"], "reuse": "result",
+     "run": ["node", "/artifacts/dist/main.js"]}
+  ]
+}

@@ -1,0 +1,14 @@
+---
+import View from '../../../views/Roadmap.astro';
+import { locales, defaultLocale, type Locale } from '../../../i18n/ui';
+
+export function getStaticPaths() {
+  return locales
+    .filter((locale) => locale !== defaultLocale)
+    .map((locale) => ({ params: { locale } }));
+}
+
+const locale = Astro.params.locale as Locale;
+---
+
+<View locale={locale} />

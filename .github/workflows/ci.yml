@@ -1,0 +1,108 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token; no secrets are used, so pull requests from forks run the
+# same jobs without access to anything private.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l cmd internal test)" || { gofmt -l cmd internal test; exit 1; }
+      - run: go vet ./...
+      - run: go build ./...
+      - name: Unit and race tests (no Docker)
+        run: go test -race -short -count=1 ./...
+
+  docker-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: End-to-end tests against the runner's Docker
+        run: go test -race -count=1 -timeout 35m ./test/e2e/
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+
+  helm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint and render the chart (Helm preinstalled on the runner image)
+        run: |
+          set -euo pipefail
+          d="sha256:$(printf '0%.0s' $(seq 64))"
+          set_args=(--set image.digest="$d" --set executor.platform=linux/amd64 --set server.pkiSecret=pki --set executor.credentialSecret=worker)
+          helm lint deploy/helm/aheadloop "${set_args[@]}"
+          helm template ci deploy/helm/aheadloop "${set_args[@]}" > /dev/null
+          helm template ci deploy/helm/aheadloop "${set_args[@]}" --set executor.buildkit.enabled=true \
+            --set executor.buildkit.image="moby/buildkit@$d" --set executor.buildkit.version=v0 > /dev/null
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the container image (not pushed)
+        run: docker build --build-arg VERSION=ci --build-arg REVISION="$GITHUB_SHA" -t aheadloop:ci .
+      - name: Smoke test
+        run: docker run --rm aheadloop:ci version
+      - name: Third-party notices in the binary and in /licenses
+        run: |
+          set -euo pipefail
+          docker run --rm aheadloop:ci licenses > notices.txt
+          grep -q 'Copyright 2009 The Go Authors' notices.txt
+          grep -q 'Apache License' notices.txt
+          grep -q '^Third-party software in the Aheadloop web console' notices.txt
+          c=$(docker create aheadloop:ci)
+          docker cp "$c:/licenses" licenses
+          docker rm "$c" > /dev/null
+          test -s licenses/aheadloop/LICENSE
+          test -s licenses/go/LICENSE
+          test -s licenses/web-console/THIRD_PARTY_NOTICES.txt

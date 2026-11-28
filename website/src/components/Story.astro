@@ -1,0 +1,107 @@
+---
+/**
+ * One agent session in four plain steps. Readable without animation; motion
+ * only moves a playhead and highlights the current step. Illustrative.
+ */
+import { getCopy, type Locale } from '../i18n/ui';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const s = getCopy(locale).product.story;
+const pct = (n: number) => `${n}%`;
+const span = (a: number, b: number) => `left:${pct(a)};width:${pct(b - a)}`;
+const at = [6, 36, 80, 88];
+---
+
+<div class="story" data-story>
+  <div class="story-chart">
+    <div class="story-row">
+      <span class="story-name">{s.agent}</span>
+      <div class="story-lane">
+        <span class="blk dev" style={span(0, 36)}>
+          {s.writing}
+        </span>
+        <span class="blk dev" style={span(36.6, 80)}>
+          {s.fixing}
+        </span>
+        <span class="blk wait" style={span(80.6, 88)}>
+          {s.waits}
+        </span>
+        <span class="flag" style={`left:${pct(88)}`}>
+          {s.done}
+        </span>
+      </div>
+    </div>
+    <div class="story-row">
+      <span class="story-name">Aheadloop</span>
+      <div class="story-lane">
+        <span class="blk chk fail" style={span(6, 36)}>
+          {s.check1}
+        </span>
+        <span class="blk chk ok" style={span(44, 64)}>
+          {s.check2}
+        </span>
+        <span class="blk chk ok" style={span(70, 88)}>
+          {s.check3}
+        </span>
+      </div>
+    </div>
+    <div class="story-pins" aria-hidden="true">
+      {at.map((x, i) => (
+        <span class="pin" style={`left:${pct(x)}`}>
+          {i + 1}
+        </span>
+      ))}
+      <span class="arrow" style={`left:${pct(36)}`}></span>
+      <span class="head" data-head></span>
+    </div>
+    <div class="story-axis" aria-hidden="true">
+      <span>{s.start}</span>
+      <span>{s.time} →</span>
+    </div>
+  </div>
+  <ol class="story-steps">
+    {s.steps.map((step, i) => (
+      <li>
+        <span class="pin">{i + 1}</span>
+        <div>
+          <h3>{step.title}</h3>
+          <p>{step.text}</p>
+        </div>
+      </li>
+    ))}
+  </ol>
+</div>
+
+<script>
+  const DURATION = 16000;
+  const STEP_AT = [6, 36, 80, 88];
+  for (const root of document.querySelectorAll<HTMLElement>('[data-story]')) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) continue;
+    const head = root.querySelector<HTMLElement>('[data-head]');
+    const items = [...root.querySelectorAll<HTMLElement>('.story-steps li')];
+    const pins = [...root.querySelectorAll<HTMLElement>('.story-pins .pin')];
+    root.classList.add('animated');
+    let start = 0;
+    let raf = 0;
+    let visible = false;
+    const frame = (now: number) => {
+      if (!start) start = now;
+      const t = (((now - start) % DURATION) / DURATION) * 100;
+      if (head) head.style.left = `${t}%`;
+      let current = 0;
+      STEP_AT.forEach((a, i) => {
+        if (t >= a) current = i + 1;
+      });
+      items.forEach((el, i) => el.classList.toggle('current', i + 1 === current));
+      pins.forEach((el, i) => el.classList.toggle('current', i + 1 === current));
+      raf = visible ? requestAnimationFrame(frame) : 0;
+    };
+    new IntersectionObserver(([e]) => {
+      visible = Boolean(e?.isIntersecting);
+      if (visible && !raf) raf = requestAnimationFrame(frame);
+    }).observe(root);
+  }
+</script>

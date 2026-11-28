@@ -1,0 +1,54 @@
+{{- if .Values.server.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "aheadloop.fullname" . }}
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+  {{- with .Values.server.service.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.server.service.type }}
+  selector:
+    {{- include "aheadloop.selector" (dict "root" . "component" "server") | nindent 4 }}
+  ports:
+    - name: api
+      port: {{ .Values.server.service.port }}
+      targetPort: api
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "aheadloop.fullname" . }}-headless
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  clusterIP: None
+  selector:
+    {{- include "aheadloop.selector" (dict "root" . "component" "server") | nindent 4 }}
+  ports:
+    - name: api
+      port: {{ .Values.server.service.port }}
+      targetPort: api
+{{- if .Values.metrics.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "aheadloop.fullname" . }}-metrics
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "aheadloop.selector" (dict "root" . "component" "server") | nindent 4 }}
+  ports:
+    - name: metrics
+      port: {{ .Values.metrics.port }}
+      targetPort: ops
+{{- end }}
+{{- end }}

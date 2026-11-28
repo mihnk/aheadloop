@@ -1,0 +1,17 @@
+# The image build needs only the Go module and the frontend sources
+# (Dockerfile); everything else stays out of the build context.
+*
+!go.mod
+!cmd/
+!internal/
+!frontend/
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+frontend/blob-report
+frontend/.vite
+internal/webui/dist
+**/*_test.go
+**/.DS_Store
+frontend/dist-demo

@@ -1,0 +1,33 @@
+---
+/**
+ * A numbered figure with a provenance tag. Every figure on the site says
+ * whether it is illustrative or measured (product invariant: simulated
+ * things are never presented as real).
+ */
+import { getCopy, type Locale } from '../i18n/ui';
+
+interface Props {
+  locale: Locale;
+  n: number;
+  title: string;
+  tag: 'illustrative' | 'observed' | 'tested';
+  caption?: string;
+  class?: string;
+}
+const { locale, n, title, tag, caption, class: cls } = Astro.props;
+const c = getCopy(locale);
+---
+
+<figure class:list={['fig', cls]}>
+  <div class="fig-head">
+    <span class="fig-n">
+      {c.tags.fig} {n}
+    </span>
+    <span class="fig-title">{title}</span>
+    <span class={`tag tag-${tag}`}>{c.tags[tag]}</span>
+  </div>
+  <div class="fig-body">
+    <slot />
+  </div>
+  {caption && <figcaption set:html={caption} />}
+</figure>

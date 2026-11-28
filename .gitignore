@@ -1,0 +1,64 @@
+# Build output
+/bin/
+/aheadloop
+/dist/
+# the built console copied in by `make ui-assets`; README.txt keeps the
+# directory present so a plain `go build` works without the console
+/internal/webui/dist/*
+!/internal/webui/dist/README.txt
+*.test
+*.coverprofile
+coverage.out
+coverage/
+
+# Frontend dependencies and generated output
+node_modules/
+frontend/dist/
+frontend/dist-demo/
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+frontend/.vite/
+*.tsbuildinfo
+
+# Product website (website/): build output and local tool state
+/website/dist/
+/website/.astro/
+/website/.wrangler/
+
+# Local Aheadloop state: per-workspace session files, daemon homes,
+# sockets and process files
+.aheadloop/
+*.sock
+*.pid
+
+# Credentials and local client configuration (never commit them; examples
+# use *.example.* names)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.kubeconfig
+kubeconfig
+client.json
+
+# Coding-agent local state and settings
+/.claude/
+/.codex/
+CLAUDE.local.md
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*~
+
+# Logs and temporary files
+*.log
+*.local

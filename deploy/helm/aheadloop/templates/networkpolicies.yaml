@@ -1,0 +1,129 @@
+{{- $e := .Values.executor }}
+{{- $exSel := include "aheadloop.selector" (dict "root" . "component" "executor") }}
+{{- $srvSel := include "aheadloop.selector" (dict "root" . "component" "server") }}
+{{- if and .Values.server.enabled .Values.server.networkPolicy.enabled }}
+# Server: the API port only from the executor and configured clients; the
+# ops port (probes from the kubelet are not subject to NetworkPolicy) only
+# from configured scrapers. No egress is needed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "aheadloop.fullname" . }}-server
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- $srvSel | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{port: api}]
+      from:
+        # Executors of this and other Aheadloop releases in this namespace
+        # (one executor per worker pool).
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "aheadloop.name" . }}
+              app.kubernetes.io/component: executor
+        {{- with .Values.server.networkPolicy.clients }}{{ toYaml . | nindent 8 }}{{ end }}
+    {{- if and .Values.metrics.enabled .Values.metrics.scrapers }}
+    - ports: [{port: ops}]
+      from:
+        {{- toYaml .Values.metrics.scrapers | nindent 8 }}
+    {{- end }}
+  egress: []
+{{- end }}
+{{- if $e.enabled }}
+---
+# Executor: the staging port only from Aheadloop execution Pods; egress to
+# the server, the Kubernetes API and DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "aheadloop.fullname" . }}-executor
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- $exSel | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{port: stage}]
+      from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $e.execution.namespace }}}
+          podSelector:
+            matchLabels: {app.kubernetes.io/managed-by: aheadloop}
+        {{- if $e.buildkit.enabled }}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $e.buildkit.namespace }}}
+          podSelector:
+            matchLabels: {app.kubernetes.io/managed-by: aheadloop}
+        {{- end }}
+  egress:
+    - ports: [{port: {{ .Values.server.service.port }}}]
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "aheadloop.name" . }}
+              app.kubernetes.io/component: server
+    - ports:
+        {{- range $e.apiServerPorts }}
+        - {port: {{ . }}, protocol: TCP}
+        {{- end }}
+    - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+{{- $nss := list $e.execution.namespace }}
+{{- if and $e.buildkit.enabled (ne $e.buildkit.namespace $e.execution.namespace) }}{{ $nss = append $nss $e.buildkit.namespace }}{{ end }}
+{{- /* Link-local (cloud instance metadata, 169.254.169.254) is always
+       excepted, also when the list is overridden. */}}
+{{- $except := $e.execution.network.egressExceptCIDRs }}
+{{- if not (has "169.254.0.0/16" $except) }}{{ $except = append $except "169.254.0.0/16" }}{{ end }}
+{{- range $i, $ns := $nss }}
+---
+# Execution Pods: no ingress; egress only to the executor's staging port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "aheadloop.fullname" $ }}-exec-default
+  namespace: {{ $ns }}
+  labels:
+    {{- include "aheadloop.labels" $ | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - ports: [{port: {{ $e.stagePort }}, protocol: TCP}]
+      to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $.Release.Namespace }}}
+          podSelector:
+            matchLabels:
+              {{- $exSel | nindent 14 }}
+---
+# Checks that opted into network access, and build Pods (base images are
+# pulled by BuildKit; RUN steps get no network unless the check opts in):
+# DNS and destinations outside the cluster ranges.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "aheadloop.fullname" $ }}-exec-egress
+  namespace: {{ $ns }}
+  labels:
+    {{- include "aheadloop.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {aheadloop.mihnk.org/network: egress}
+  policyTypes: [Egress]
+  egress:
+    - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+      to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml $except | nindent 14 }}
+{{- end }}
+{{- end }}

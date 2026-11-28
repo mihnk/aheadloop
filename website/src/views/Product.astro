@@ -1,0 +1,143 @@
+---
+import Base from '../layouts/Base.astro';
+import Figure from '../components/Figure.astro';
+import PageHead from '../components/PageHead.astro';
+import Story from '../components/Story.astro';
+import { getCopy, type Locale } from '../i18n/ui';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = getCopy(locale);
+const p = c.product;
+const a = p.arch;
+const feedback = `{
+  "schema": "aheadloop.feedback/v1",
+  "result": "failed",
+  "applies_to_current": true,
+  "failed_required": [{
+    "check": "test",
+    "failure_class": "test_failure",
+    "locations": [
+      {"file": "pricing/pricing_test.go", "line": 19}
+    ],
+    "excerpt": "--- FAIL: TestTaxRounding …"
+  }],
+  "next_action": "fix_required_failures"
+}`;
+---
+
+<Base
+  locale={locale}
+  path="product"
+  title={`${c.nav.product} — Aheadloop`}
+  description={p.description}
+>
+  <PageHead eyebrow={p.eyebrow} title={p.title} lead={p.lead} />
+
+  <section class="block">
+    <Figure
+      locale={locale}
+      n={2}
+      title={p.sessionTitle}
+      tag="illustrative"
+      caption={p.sessionCaption}
+    >
+      <Story locale={locale} />
+    </Figure>
+  </section>
+
+  <section class="block">
+    <Figure locale={locale} n={3} title={p.archTitle} tag="illustrative" caption={p.archCaption}>
+      <div class="arch">
+        <span class="arch-machine">{a.machine}</span>
+        <div class="arch-grid">
+          <div class="box" style="grid-area: agents">
+            <b>{a.agents}</b>
+            <small>{a.agentsSub}</small>
+          </div>
+          <div class="link" style="grid-area: l1">
+            <span>{a.hooks}</span>
+          </div>
+          <div class="box core" style="grid-area: daemon">
+            <b>{a.daemon}</b>
+            <small>{a.daemonSub}</small>
+            <em>{a.socket}</em>
+          </div>
+          <div class="link" style="grid-area: l2">
+            <span></span>
+          </div>
+          <div class="box" style="grid-area: docker">
+            <b>{a.docker}</b>
+            <small>{a.dockerSub}</small>
+          </div>
+          <div class="box" style="grid-area: repo">
+            <b>{a.repo}</b>
+            <small>{a.repoSub}</small>
+          </div>
+          <div class="link" style="grid-area: l3">
+            <span></span>
+          </div>
+          <div class="link back" style="grid-area: l4">
+            <span></span>
+          </div>
+          <div class="box" style="grid-area: ui">
+            <b>{a.console}</b>
+            <small>{a.consoleSub}</small>
+          </div>
+        </div>
+      </div>
+    </Figure>
+  </section>
+
+  <section class="block">
+    <span class="eyebrow">{p.partsEyebrow}</span>
+    <div class="parts">
+      {p.parts.map((part) => (
+        <article class="part">
+          <span class="num">{part.n}</span>
+          <div>
+            <h2>{part.title}</h2>
+            <p set:html={part.text} />
+            <ul class="facts">
+              {part.facts.map((f) => (
+                <li>{f}</li>
+              ))}
+            </ul>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="block split">
+    <div>
+      <h2>{p.statesTitle}</h2>
+      <dl class="states">
+        {p.states.map(([state, text]) => (
+          <div class={state}>
+            <dt>
+              <code>{state}</code>
+            </dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+    <div>
+      <h2>{p.feedbackTitle}</h2>
+      <p class="body" set:html={p.feedbackText} />
+      <div class="term">
+        <div class="term-bar">
+          <i></i>
+          <i></i>
+          <i></i>
+          <span>aheadloop feedback --json</span>
+        </div>
+        <pre><code>{feedback}</code></pre>
+      </div>
+      <p class="small">{p.feedbackCaption}</p>
+    </div>
+  </section>
+</Base>

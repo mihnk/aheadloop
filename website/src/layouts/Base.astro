@@ -1,0 +1,139 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '../styles/global.css';
+import Mark from '../components/Mark.astro';
+import { getCopy, locales, localeNames, localeTags, type Locale } from '../i18n/ui';
+import { localizePath } from '../i18n/utils';
+
+interface Props {
+  locale: Locale;
+  /** Path without a locale prefix: '' for the homepage, 'product', … or '404'. */
+  path: string;
+  title: string;
+  description: string;
+  /** Keep non-canonical pages (404) out of search results. */
+  noindex?: boolean;
+}
+
+const { locale, path, title, description, noindex = false } = Astro.props;
+const c = getCopy(locale);
+const L = (p: string) => localizePath(p, locale);
+
+const canonical = new URL(L(path), Astro.site);
+const ogImage = new URL('/og.png', Astro.site);
+const alternates = noindex
+  ? []
+  : locales.map((code) => ({ code, href: new URL(localizePath(path, code), Astro.site).href }));
+
+const nav = [
+  { path: 'product', label: c.nav.product },
+  { path: 'agents', label: c.nav.agents },
+  { path: 'evidence', label: c.nav.evidence },
+  { path: 'roadmap', label: c.nav.roadmap },
+];
+---
+
+<!doctype html>
+<html lang={localeTags[locale]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    {alternates.map(({ code, href }) => (
+      <link rel="alternate" hreflang={localeTags[code]} href={href} />
+    ))}
+    {alternates.length > 0 && (
+      <link
+        rel="alternate"
+        hreflang="x-default"
+        href={new URL(localizePath(path, 'en'), Astro.site).href}
+      />
+    )}
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Aheadloop" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:locale" content={locale === 'tr' ? 'tr_TR' : 'en_US'} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-in">
+        <a class="brand" href={L('')} aria-label={c.nav.home}>
+          <Mark size={20} />
+          aheadloop
+        </a>
+        <nav class="nav" aria-label={c.nav.label}>
+          {nav.map((n) => (
+            <a href={L(n.path)} aria-current={n.path === path ? 'page' : undefined}>
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <div class="top-end">
+          <nav class="lang" aria-label={c.nav.lang}>
+            {locales.map((code) => (
+              <a
+                href={localizePath(path === '404' ? '' : path, code)}
+                hreflang={localeTags[code]}
+                lang={localeTags[code]}
+                aria-current={code === locale ? 'true' : undefined}
+                title={localeNames[code]}
+              >
+                {code}
+              </a>
+            ))}
+          </nav>
+          <a class="btn btn-sm btn-primary" href={L('start')}>
+            {c.nav.start}
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="foot">
+      <div class="foot-in">
+        <div class="foot-brand">
+          <a class="brand" href={L('')}>
+            <Mark size={20} />
+            aheadloop
+          </a>
+          <p>{c.footer.tagline}</p>
+        </div>
+        <nav aria-label={c.footer.product}>
+          <h2>{c.footer.product}</h2>
+          <a href={L('product')}>{c.nav.product}</a>
+          <a href={L('agents')}>{c.nav.agents}</a>
+          <a href={L('start')}>{c.nav.start}</a>
+        </nav>
+        <nav aria-label={c.footer.project}>
+          <h2>{c.footer.project}</h2>
+          <a href={L('evidence')}>{c.nav.evidence}</a>
+          <a href={L('roadmap')}>{c.nav.roadmap}</a>
+          <a href="https://mihnk.org">mihnk.org</a>
+        </nav>
+        <p class="foot-note">
+          <span class="pill">{c.nav.status}</span>
+          {c.footer.note}
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,114 @@
+{{- if .Values.server.enabled }}
+{{- if ne (int .Values.server.replicas) 1 }}
+{{- fail "server.replicas must be 1: the server is the single writer of its state (no multi-server architecture yet)" }}
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "aheadloop.fullname" . }}-server
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  replicas: 1
+  serviceName: {{ include "aheadloop.fullname" . }}-headless
+  podManagementPolicy: OrderedReady
+  # With one replica, a rolling update deletes the old Pod (and waits for
+  # it to terminate) before it starts the new one.
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      {{- include "aheadloop.selector" (dict "root" . "component" "server") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "aheadloop.labels" . | nindent 8 }}
+        {{- include "aheadloop.selector" (dict "root" . "component" "server") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/server-configmap.yaml") . | sha256sum }}
+        {{- with .Values.server.podAnnotations }}{{ toYaml . | nindent 8 }}{{ end }}
+    spec:
+      serviceAccountName: {{ include "aheadloop.fullname" . }}-server
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.server.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: {{ include "aheadloop.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["server", "run", "--config", "/etc/aheadloop/config/server.json"]
+          ports:
+            - {name: api, containerPort: {{ .Values.server.service.port }}}
+            - {name: ops, containerPort: {{ .Values.metrics.port }}}
+          securityContext:
+            {{- include "aheadloop.containerSecurity" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.server.resources | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /readyz, port: ops}
+            {{- toYaml .Values.server.startupProbe | nindent 12 }}
+          readinessProbe:
+            httpGet: {path: /readyz, port: ops}
+            {{- toYaml .Values.server.readinessProbe | nindent 12 }}
+          livenessProbe:
+            httpGet: {path: /healthz, port: ops}
+            {{- toYaml .Values.server.livenessProbe | nindent 12 }}
+          volumeMounts:
+            - {name: state, mountPath: /var/lib/aheadloop}
+            - {name: config, mountPath: /etc/aheadloop/config, readOnly: true}
+            - {name: pki, mountPath: /etc/aheadloop/pki, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            {{- if and .Values.metrics.enabled .Values.metrics.tokenSecret }}
+            - {name: metrics-token, mountPath: /etc/aheadloop/metrics, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: config
+          configMap: {name: {{ include "aheadloop.fullname" . }}-server}
+        - name: pki
+          secret:
+            secretName: {{ required "server.pkiSecret is required (an existing Secret with ca.pem, server.pem, server-key.pem, access.json)" .Values.server.pkiSecret }}
+            defaultMode: 0400
+        - name: tmp
+          emptyDir: {sizeLimit: 1Gi}
+        {{- if and .Values.metrics.enabled .Values.metrics.tokenSecret }}
+        - name: metrics-token
+          secret: {secretName: {{ .Values.metrics.tokenSecret }}, defaultMode: 0400}
+        {{- end }}
+      {{- with .Values.server.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: state
+        labels:
+          {{- include "aheadloop.labels" . | nindent 10 }}
+        {{- with .Values.server.persistence.annotations }}
+        annotations: {{- toYaml . | nindent 10 }}
+        {{- end }}
+      spec:
+        accessModes: [{{ .Values.server.persistence.accessMode | quote }}]
+        {{- with .Values.server.persistence.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.server.persistence.size }}
+{{- end }}

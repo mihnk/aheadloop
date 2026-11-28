@@ -1,0 +1,28 @@
+{{- if .Values.executor.enabled }}
+{{- $e := .Values.executor }}
+{{- $x := $e.execution }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "aheadloop.fullname" . }}-executor
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+    app.kubernetes.io/component: executor
+data:
+  worker.json: |
+    {{- $k := dict "cluster" $e.cluster "namespace" $x.namespace "platform" (required "executor.platform is required (linux/<arch> of the execution nodes)" $e.platform) "image" (include "aheadloop.pinnedImage" .) "service_account" (printf "%s-exec" (include "aheadloop.fullname" .)) "stage_listen" (printf ":%d" (int $e.stagePort)) "max_pending" $e.maxPending "create_per_second" $e.createPerSecond "create_burst" $e.createBurst "unschedulable_timeout_seconds" $e.unschedulableTimeoutSeconds "image_pull_timeout_seconds" $e.imagePullTimeoutSeconds "run_as_user" $x.runAsUser "workspace_size_mb" $x.workspaceSizeMB "tmp_size_mb" $x.tmpSizeMB }}
+    {{- with $x.nodeSelector }}{{ $_ := set $k "node_selector" . }}{{ end }}
+    {{- if $x.equivalentNodes }}{{ $_ := set $k "equivalent_nodes" true }}{{ end }}
+    {{- with $x.tolerations }}{{ $_ := set $k "tolerations" . }}{{ end }}
+    {{- with $x.affinity }}{{ $_ := set $k "affinity" . }}{{ end }}
+    {{- with $x.runtimeClassName }}{{ $_ := set $k "runtime_class" . }}{{ end }}
+    {{- with $x.priorityClassName }}{{ $_ := set $k "priority_class" . }}{{ end }}
+    {{- with $x.imagePullSecrets }}{{ $_ := set $k "image_pull_secrets" . }}{{ end }}
+    {{- if $e.buildkit.enabled }}
+    {{- $_ := set $k "build_namespace" $e.buildkit.namespace }}
+    {{- $_ := set $k "buildkit" (dict "image" (required "executor.buildkit.image (pinned by digest) is required" $e.buildkit.image) "version" (required "executor.buildkit.version is required" $e.buildkit.version) "cache_size_mb" $e.buildkit.cacheSizeMB "output_mb" $e.buildkit.outputMB "process_sandbox" $e.buildkit.processSandbox) }}
+    {{- end }}
+    {{- $cfg := dict "server" (printf "https://%s:%d" (include "aheadloop.serverName" .) (int .Values.server.service.port)) "server_name" (include "aheadloop.serverName" .) "ca" "/etc/aheadloop/credential/ca.pem" "cert" "/etc/aheadloop/credential/cert.pem" "key" "/etc/aheadloop/credential/key.pem" "home" "/var/lib/aheadloop-executor" "slots" $e.slots "cpus" $e.cpus "memory_mb" $e.memoryMB "store_max_mb" $e.home.storeMaxMB "trees_max_mb" $e.home.treesMaxMB "ops_listen" (printf ":%d" (int $e.opsPort)) "kubernetes" $k }}
+    {{- if not $e.buildkit.enabled }}{{ $_ := set $cfg "no_builder" true }}{{ end }}
+    {{- toPrettyJson $cfg | nindent 4 }}
+{{- end }}

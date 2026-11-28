@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "project": {"id": "go-artifacts"},
+  "defaults": {"image": "golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280",
+               "timeout_seconds": 600, "cpus": 2, "memory_mb": 2048, "network": "none"},
+  "checks": [
+    {"name": "deps", "kind": "dependencies", "network": "bridge", "inputs": ["go.mod", "go.sum"], "reuse": "in_flight",
+     "run": ["go", "mod", "download"],
+     "env": {"GOMODCACHE": "/workspace/gomod", "GOFLAGS": "-modcacherw", "GOTOOLCHAIN": "local"},
+     "outputs": [{"name": "modules", "path": "gomod/", "max_mb": 512, "exclude": ["sumdb/"]}]},
+    {"name": "build", "uses": [{"artifact": "deps.modules", "path": "/gomod"}], "inputs": ["go.mod", "go.sum", "cmd/", "internal/"], "reuse": "result",
+     "run": ["go", "build", "-trimpath", "-o", "out/svc", "./cmd/svc"],
+     "env": {"GOMODCACHE": "/gomod", "GOFLAGS": "-mod=readonly -buildvcs=false", "GOPROXY": "off", "GOTOOLCHAIN": "local", "CGO_ENABLED": "0", "GOCACHE": "/tmp/gocache"},
+     "outputs": [{"name": "svc", "path": "out/svc", "max_mb": 64}]},
+    {"name": "test", "uses": [{"artifact": "deps.modules", "path": "/gomod"}], "inputs": ["go.mod", "go.sum", "cmd/", "internal/"], "reuse": "result",
+     "run": ["go", "test", "./..."],
+     "env": {"GOMODCACHE": "/gomod", "GOFLAGS": "-mod=readonly -buildvcs=false", "GOPROXY": "off", "GOTOOLCHAIN": "local", "CGO_ENABLED": "0", "GOCACHE": "/tmp/gocache"}},
+    {"name": "vet", "uses": [{"artifact": "deps.modules", "path": "/gomod"}], "inputs": ["go.mod", "go.sum", "cmd/", "internal/"], "reuse": "result",
+     "run": ["go", "vet", "./..."],
+     "env": {"GOMODCACHE": "/gomod", "GOFLAGS": "-mod=readonly -buildvcs=false", "GOPROXY": "off", "GOTOOLCHAIN": "local", "CGO_ENABLED": "0", "GOCACHE": "/tmp/gocache"}},
+    {"name": "smoke", "image": "alpine:3@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf",
+     "uses": [{"artifact": "build.svc", "path": "/artifacts/svc"}], "inputs": ["go.mod"], "reuse": "result",
+     "run": ["/artifacts/svc", "--check"]}
+  ]
+}

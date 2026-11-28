@@ -1,0 +1,16 @@
+Aheadloop {{ .Chart.AppVersion }} is installed in namespace {{ .Release.Namespace }}.
+
+The server is not exposed outside the cluster. For a developer machine:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "aheadloop.fullname" . }} {{ .Values.server.service.port }}:{{ .Values.server.service.port }}
+
+and point the client configuration (issued by the CA holder) at
+https://127.0.0.1:{{ .Values.server.service.port }} (the server certificate must name 127.0.0.1).
+
+  aheadloop remote status
+  aheadloop worker list
+{{- if .Values.executor.enabled }}
+
+Kubernetes executor: Jobs run in namespace {{ .Values.executor.execution.namespace }}
+(Pod Security: restricted){{ if .Values.executor.buildkit.enabled }}; image builds in {{ .Values.executor.buildkit.namespace }}{{ end }}.
+{{- end }}

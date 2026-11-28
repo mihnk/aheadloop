@@ -1,0 +1,50 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { getCopy, type Locale } from '../i18n/ui';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = getCopy(locale);
+const r = c.roadmap;
+---
+
+<Base
+  locale={locale}
+  path="roadmap"
+  title={`${c.nav.roadmap} — Aheadloop`}
+  description={r.description}
+>
+  <PageHead eyebrow={r.eyebrow} title={r.title} lead={r.lead} />
+
+  <section class="block">
+    <div class="status-cols">
+      <div>
+        <h2>{r.nowTitle}</h2>
+        <ul class="checklist">
+          {r.now.map((i) => (
+            <li>{i}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <h2>{r.notTitle}</h2>
+        <ul class="checklist open">
+          {r.not.map((i) => (
+            <li>{i}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <h2>{r.limitsTitle}</h2>
+        <ul class="checklist warn">
+          {r.limits.map((i) => (
+            <li>{i}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+</Base>

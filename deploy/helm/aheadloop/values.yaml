@@ -1,0 +1,157 @@
+# Aheadloop Helm chart values. Secure defaults: no public exposure,
+# no credentials in values (only references to existing Secrets), one
+# authoritative server replica, restricted Pod security everywhere except
+# the optional, separate BuildKit namespace.
+
+image:
+  repository: aheadloop
+  tag: ""        # default: the chart's appVersion
+  digest: ""     # sha256:...; required for the Kubernetes executor (its Pods pin it)
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+server:
+  enabled: true
+  # Exactly one replica: the server is the single writer of its state
+  # (journal, object store). Kubernetes restarts it; this is not high
+  # availability.
+  replicas: 1
+  # Existing Secret with the server's PKI files: ca.pem, server.pem,
+  # server-key.pem, access.json (created by the CA holder; the CA key never
+  # enters the cluster). See docs/kubernetes.md.
+  pkiSecret: ""
+  config:
+    maxParallel: 64
+    maxSessions: 64
+    maxRequests: 256
+    maxQueue: 512
+    objectsMaxMB: 20480
+    maxUploadMB: 64
+    maxOutputMB: 4096
+    leaseSeconds: 15
+    heartbeatSeconds: 3
+    retention: "168h"
+    defaultPlatform: ""   # default linux/<server architecture>
+    durableObjects: false
+  service:
+    type: ClusterIP       # never exposed outside the cluster by default
+    port: 8443
+    annotations: {}
+  persistence:
+    storageClass: ""      # "" uses the cluster default
+    # ReadWriteOncePod: at most one Pod may use the volume. The server also
+    # holds an exclusive lock on its state directory (single writer).
+    accessMode: ReadWriteOncePod
+    size: 50Gi
+    annotations: {}
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}
+  terminationGracePeriodSeconds: 60
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
+  startupProbe: {periodSeconds: 2, failureThreshold: 150}
+  readinessProbe: {periodSeconds: 5, failureThreshold: 3}
+  livenessProbe: {periodSeconds: 10, failureThreshold: 6}
+  networkPolicy:
+    enabled: true
+    # Who may reach the API port besides the executor (kubectl port-forward
+    # is not subject to NetworkPolicy). Empty: nobody else in the cluster.
+    clients: []           # list of NetworkPolicy "from" peers
+
+metrics:
+  # /metrics needs a bearer token from an existing Secret (key "token");
+  # without it the endpoint is disabled.
+  enabled: false
+  tokenSecret: ""
+  port: 9090
+  # Namespaces allowed to scrape (NetworkPolicy peers).
+  scrapers: []
+  serviceMonitor:
+    enabled: false        # needs the Prometheus Operator CRDs
+    interval: 30s
+    labels: {}
+
+executor:
+  enabled: true
+  # Existing Secret with a worker credential bundle (ca.pem, cert.pem,
+  # key.pem) issued with: aheadloop server credential issue --role worker.
+  credentialSecret: ""
+  serverName: ""          # TLS name of the server (default <fullname>.<namespace>.svc)
+  cluster: kubernetes     # a display name for this cluster
+  platform: ""            # linux/<arch> of the execution nodes (required)
+  # Capacity this executor offers the server: concurrent Jobs and the CPU
+  # and memory it may reserve (governance applies before any Job exists).
+  slots: 8
+  cpus: 16
+  memoryMB: 32768
+  # Dynamic Job creation bounds.
+  maxPending: 4           # Jobs not yet running before slots are withheld
+  createPerSecond: 2
+  createBurst: 4
+  unschedulableTimeoutSeconds: 600
+  imagePullTimeoutSeconds: 180
+  # Local content cache of the executor (verified object store, input trees).
+  home:
+    sizeLimit: 20Gi
+    storeMaxMB: 10240
+    treesMaxMB: 4096
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: "2", memory: 1Gi}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podAnnotations: {}
+  stagePort: 7070
+  opsPort: 9091
+  # Kubernetes API ports the executor may reach (NetworkPolicy egress).
+  apiServerPorts: [443, 6443]
+
+  execution:
+    namespace: aheadloop-exec
+    createNamespace: true
+    runAsUser: 65532
+    workspaceSizeMB: 4096
+    tmpSizeMB: 1024
+    nodeSelector: {}
+    # Results executed on Kubernetes are reused only if you state that every
+    # node the executions may run on is equivalent (same OS image, kernel and
+    # container runtime): the executor cannot read Node objects to check it.
+    # Keep false for mixed node pools; select one homogeneous pool with
+    # nodeSelector before setting true.
+    equivalentNodes: false
+    tolerations: []
+    affinity: {}
+    runtimeClassName: ""  # e.g. gVisor or Kata for stronger isolation
+    priorityClassName: ""
+    imagePullSecrets: []
+    network:
+      # Checks that opt into network access ("network": "bridge") and build
+      # Pods may reach any IPv4 destination except these ranges: private and
+      # carrier-grade NAT ranges (cluster-internal by default) and
+      # link-local 169.254.0.0/16, which holds cloud instance metadata
+      # services (169.254.169.254: node credentials). IPv6 egress is not
+      # allowed at all (the policy admits only 0.0.0.0/0). Keep
+      # 169.254.0.0/16 when overriding this list.
+      egressExceptCIDRs: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+
+  buildkit:
+    enabled: false
+    namespace: aheadloop-build
+    createNamespace: true
+    # Rootless BuildKit, pinned by digest (docs/kubernetes.md).
+    image: ""
+    version: ""
+    cacheSizeMB: 4096
+    outputMB: 4096
+    processSandbox: true
+    # A ValidatingAdmissionPolicy that admits only Aheadloop build Pods in
+    # the build namespace (no privileged, no host namespaces or paths, no
+    # added capabilities, fixed service account).
+    admissionPolicy: true

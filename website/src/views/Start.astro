@@ -1,0 +1,89 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Terminal from '../components/Terminal.astro';
+import { getCopy, type Locale } from '../i18n/ui';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = getCopy(locale);
+const s = c.start;
+const config = `{
+  "version": 2,
+  "project": {"id": "go-service"},
+  "defaults": {
+    "image": "golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280",
+    "network": "none", "timeout_seconds": 600
+  },
+  "concurrency": {"max_parallel": 4},
+  "checks": [
+    {"name": "build", "run": ["go", "build", "./..."]},
+    {"name": "test",  "run": ["go", "test", "./..."],
+     "depends_on": ["build"]},
+    {"name": "vet",   "run": ["go", "vet", "./..."],
+     "required": false}
+  ],
+  "ci": {"required": ["build", "test", "vet"]}
+}`;
+---
+
+<Base locale={locale} path="start" title={`${c.nav.start} — Aheadloop`} description={s.description}>
+  <PageHead eyebrow={s.eyebrow} title={s.title} lead={s.lead} />
+
+  <section class="block">
+    <h2>{s.reqTitle}</h2>
+    <ul class="checklist narrow">
+      {s.req.map((r) => (
+        <li>{r}</li>
+      ))}
+    </ul>
+    <h2 class="gap">{s.stepsTitle}</h2>
+    <Terminal
+      title="~/code/your-project"
+      lines={s.steps.map(([cmd, note]) => [cmd, note] as const)}
+    />
+  </section>
+
+  <section class="block split">
+    <div>
+      <h2>{s.configTitle}</h2>
+      <p class="body" set:html={s.configText} />
+      <h3 class="sub">{s.fieldsTitle}</h3>
+      <dl class="ref">
+        {s.fields.map(([k, v]) => (
+          <div>
+            <dt>
+              <code>{k}</code>
+            </dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+    <div class="term">
+      <div class="term-bar">
+        <i></i>
+        <i></i>
+        <i></i>
+        <span>aheadloop.json</span>
+      </div>
+      <pre><code>{config}</code></pre>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>{s.cliTitle}</h2>
+    <dl class="ref wide">
+      {s.cli.map(([k, v]) => (
+        <div>
+          <dt>
+            <code>aheadloop {k}</code>
+          </dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+</Base>

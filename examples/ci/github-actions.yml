@@ -1,0 +1,127 @@
+# Aheadloop verification for a repository whose project policy is approved
+# on an Aheadloop server. Copy to .github/workflows/aheadloop.yml.
+#
+# Make "aheadloop" the required status check (never "verify" alone: a job
+# skipped by its condition reports success). See docs/ci.md.
+#
+# Settings used:
+#   repository variables  AHEADLOOP_SERVER         https://aheadloop.example.internal:8443
+#                         AHEADLOOP_PROJECT        the project this repository verifies (pins it:
+#                                                  a checkout naming another project is refused)
+#                         AHEADLOOP_BINARY_URL     where your organization hosts the aheadloop binary
+#                         AHEADLOOP_BINARY_SHA256  its SHA-256
+#   environment "aheadloop" secrets  AHEADLOOP_CA, AHEADLOOP_CI_CERT, AHEADLOOP_CI_KEY
+#                         (a "ci" credential for exactly that project:
+#                         aheadloop server credential issue --role ci --project <project> ...)
+#
+# Trust (docs/ci.md, "Required GitHub configuration"): repository secrets
+# are readable by every repository writer, and the environment line below
+# protects nothing by itself. Required: the credential only in the
+# "aheadloop" environment (no repository or organization secrets); its
+# deployment branches limited to main (post-merge verification) or to main
+# and refs/pull/*/merge with required reviewers and "Prevent self-review"
+# (pre-merge verification, each pull request run approved by a maintainer
+# who has read its workflow); CODEOWNERS for .github/workflows/.
+name: aheadloop
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aheadloop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Pull requests from branches of this repository and pushes: verified by
+  # the Aheadloop server with the CI credential.
+  verify:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    environment: aheadloop # holds the credential; protect it (see the header)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install aheadloop
+        env:
+          AHEADLOOP_URL: ${{ vars.AHEADLOOP_BINARY_URL }}
+          AHEADLOOP_SHA256: ${{ vars.AHEADLOOP_BINARY_SHA256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/bin/aheadloop" "$AHEADLOOP_URL"
+          echo "$AHEADLOOP_SHA256  $RUNNER_TEMP/bin/aheadloop" | sha256sum -c -
+          chmod 0755 "$RUNNER_TEMP/bin/aheadloop"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Configure the CI credential
+        env:
+          AHEADLOOP_SERVER: ${{ vars.AHEADLOOP_SERVER }}
+          AHEADLOOP_CA: ${{ secrets.AHEADLOOP_CA }}
+          AHEADLOOP_CI_CERT: ${{ secrets.AHEADLOOP_CI_CERT }}
+          AHEADLOOP_CI_KEY: ${{ secrets.AHEADLOOP_CI_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/aheadloop-client"
+          mkdir -p "$d"
+          printf '%s\n' "$AHEADLOOP_CA" > "$d/ca.pem"
+          printf '%s\n' "$AHEADLOOP_CI_CERT" > "$d/cert.pem"
+          printf '%s\n' "$AHEADLOOP_CI_KEY" > "$d/key.pem"
+          jq -n --arg s "$AHEADLOOP_SERVER" '{mode: "remote", server: $s, ca: "ca.pem", cert: "cert.pem", key: "key.pem"}' > "$d/client.json"
+          echo "AHEADLOOP_CLIENT_CONFIG=$d/client.json" >> "$GITHUB_ENV"
+
+      - name: Verify
+        env:
+          AHEADLOOP_PROJECT: ${{ vars.AHEADLOOP_PROJECT }}
+        run: |
+          set -euo pipefail
+          test -n "$AHEADLOOP_PROJECT" || { echo "set the AHEADLOOP_PROJECT repository variable" >&2; exit 2; }
+          aheadloop ci verify --project "$AHEADLOOP_PROJECT" --timeout 60m --report "$RUNNER_TEMP/aheadloop-report.json"
+
+      - name: Remove the credential
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/aheadloop-client"
+
+  # Pull requests from forks never receive the credential or reach the
+  # server: they run the project's ordinary tests on an isolated runner.
+  isolated:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ordinary tests (no Aheadloop credentials)
+        run: make test # replace with the project's own test command
+
+  # The required status: passes only if Aheadloop verified the change. A
+  # fork pull request is never reported as verified: its ordinary tests
+  # appear as the "isolated" check, and a maintainer verifies the reviewed
+  # commit by pushing it to a branch of this repository.
+  aheadloop:
+    if: always()
+    needs: [verify, isolated]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Result
+        env:
+          VERIFY: ${{ needs.verify.result }}
+          ISOLATED: ${{ needs.isolated.result }}
+        run: |
+          echo "verify: $VERIFY, isolated: $ISOLATED"
+          if [ "$VERIFY" = success ] && [ "$ISOLATED" = skipped ]; then
+            echo "verified by Aheadloop" >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          if [ "$VERIFY" = skipped ] && [ "$ISOLATED" != skipped ]; then
+            echo "fork pull request: not verified by Aheadloop (isolated tests: $ISOLATED); a maintainer verifies the reviewed commit from a branch of this repository" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 1

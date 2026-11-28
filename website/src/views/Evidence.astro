@@ -1,0 +1,68 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { getCopy, type Locale } from '../i18n/ui';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = getCopy(locale);
+const e = c.evidence;
+---
+
+<Base
+  locale={locale}
+  path="evidence"
+  title={`${c.nav.evidence} — Aheadloop`}
+  description={e.description}
+>
+  <PageHead eyebrow={e.eyebrow} title={e.title} lead={e.lead} />
+
+  <section class="block">
+    <div class="src-head">
+      <h2>{e.correctTitle}</h2>
+      <span class="tag tag-tested">
+        {c.tags.tested} · {e.correctTag}
+      </span>
+    </div>
+    <p class="body">{e.correctText}</p>
+    <div class="stats two">
+      {e.correct.map(([v, l]) => (
+        <div class="stat">
+          <strong>{v}</strong>
+          <p>{l}</p>
+        </div>
+      ))}
+    </div>
+    <p class="small">{e.correctNote}</p>
+  </section>
+
+  <section class="block">
+    <div class="src-head">
+      <h2>{e.realTitle}</h2>
+      <span class="tag tag-observed">
+        {c.tags.observed} · {e.realTag}
+      </span>
+    </div>
+    <p class="body">{e.realText}</p>
+    <div class="stats">
+      {e.real.map(([v, l]) => (
+        <div class="stat">
+          <strong>{v}</strong>
+          <p>{l}</p>
+        </div>
+      ))}
+    </div>
+    <p class="small">{e.realLimits}</p>
+  </section>
+
+  <section class="block">
+    <h2>{e.nextTitle}</h2>
+    <ul class="checklist open">
+      {e.next.map((n) => (
+        <li>{n}</li>
+      ))}
+    </ul>
+  </section>
+</Base>

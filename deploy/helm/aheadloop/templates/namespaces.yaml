@@ -1,0 +1,33 @@
+{{- if .Values.executor.enabled }}
+{{- $e := .Values.executor }}
+{{- if $e.execution.createNamespace }}
+# Check executions: Pod Security "restricted" is enforced.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $e.execution.namespace }}
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+{{- end }}
+{{- if and $e.buildkit.enabled $e.buildkit.createNamespace (ne $e.buildkit.namespace $e.execution.namespace) }}
+---
+# Image builds: rootless BuildKit needs unconfined seccomp and AppArmor and
+# privilege escalation for newuidmap, which every Pod Security level above
+# "privileged" forbids. The ValidatingAdmissionPolicy below admits only
+# Aheadloop build Pods instead. Keep this namespace dedicated to builds.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $e.buildkit.namespace }}
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/audit: baseline
+    aheadloop.mihnk.org/build-namespace: "true"
+{{- end }}
+{{- end }}

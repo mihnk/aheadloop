@@ -1,0 +1,16 @@
+{{- if .Values.server.enabled }}
+{{- $c := .Values.server.config }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "aheadloop.fullname" . }}-server
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+data:
+  server.json: |
+    {{- $cfg := dict "listen" (printf "0.0.0.0:%d" (int .Values.server.service.port)) "home" "/var/lib/aheadloop" "pki" "/etc/aheadloop/pki" "ops_listen" (printf "0.0.0.0:%d" (int .Values.metrics.port)) "max_parallel" $c.maxParallel "max_sessions" $c.maxSessions "max_requests" $c.maxRequests "max_queue" $c.maxQueue "objects_max_mb" $c.objectsMaxMB "max_upload_mb" $c.maxUploadMB "max_output_mb" $c.maxOutputMB "lease_seconds" $c.leaseSeconds "heartbeat_seconds" $c.heartbeatSeconds "retention" $c.retention "durable_objects" $c.durableObjects }}
+    {{- if $c.defaultPlatform }}{{ $_ := set $cfg "default_platform" $c.defaultPlatform }}{{ end }}
+    {{- if and .Values.metrics.enabled .Values.metrics.tokenSecret }}{{ $_ := set $cfg "metrics_token_file" "/etc/aheadloop/metrics/token" }}{{ end }}
+    {{- toPrettyJson $cfg | nindent 4 }}
+{{- end }}

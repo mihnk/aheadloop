@@ -1,0 +1,27 @@
+---
+/** A terminal window. Lines are [command, comment]; comments align in one column. */
+interface Props {
+  title: string;
+  lines: readonly (readonly [string, string?])[];
+}
+const { title, lines } = Astro.props;
+const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const width = Math.max(...lines.map(([cmd]) => cmd.length)) + 2;
+const html = lines
+  .map(([cmd, note]) =>
+    note
+      ? `<span class="p">$ </span>${esc(cmd.padEnd(width))}<span class="c"># ${esc(note)}</span>`
+      : `<span class="p">$ </span>${esc(cmd)}`,
+  )
+  .join('\n');
+---
+
+<div class="term">
+  <div class="term-bar">
+    <i></i>
+    <i></i>
+    <i></i>
+    <span>{title}</span>
+  </div>
+  <pre><code set:html={html} /></pre>
+</div>

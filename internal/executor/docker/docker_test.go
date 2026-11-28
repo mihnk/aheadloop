@@ -1,0 +1,265 @@
+package docker
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mihnk/aheadloop/internal/config"
+	"github.com/mihnk/aheadloop/internal/evidence"
+	"github.com/mihnk/aheadloop/internal/executor"
+	"github.com/mihnk/aheadloop/internal/ids"
+)
+
+const alpine = "alpine:3@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+
+func setup(t *testing.T) (*Executor, evidence.Environment) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("requires docker")
+	}
+	e := &Executor{Instance: "test-" + ids.New("t")[2:14], AllowPull: true}
+	ctx := context.Background()
+	if err := e.Available(ctx); err != nil {
+		t.Skip(err)
+	}
+	env, err := e.Resolve(ctx, alpine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e, env
+}
+
+func spec(t *testing.T, env evidence.Environment, run ...string) executor.Spec {
+	dir := t.TempDir()
+	ws := filepath.Join(dir, "ws")
+	os.MkdirAll(ws, 0o755)
+	os.WriteFile(filepath.Join(ws, "file.txt"), []byte("hello"), 0o644)
+	return executor.Spec{AttemptID: ids.New("att"), Env: env, Workspace: ws, LogPath: filepath.Join(dir, "log"),
+		Check: config.Resolved{Name: "c", Run: run, Image: alpine, TimeoutSeconds: 30, CPUs: 1, MemoryMB: 128, Network: "none", ReadOnlyRootFS: true}}
+}
+
+func containerGone(t *testing.T, e *Executor, attempt string) {
+	t.Helper()
+	out, _, _ := e.cmd(context.Background(), "ps", "-aq", "--filter", "name="+containerName(attempt))
+	if out != "" {
+		t.Fatalf("container %s not cleaned up", attempt)
+	}
+}
+
+func TestPassFailAndOutput(t *testing.T) {
+	e, env := setup(t)
+	s := spec(t, env, "sh", "-c", "cat file.txt; echo err >&2")
+	r := e.Run(context.Background(), s)
+	if r.Outcome != evidence.Passed || r.ExitCode != 0 || !strings.Contains(r.Tail, "hello") || !strings.Contains(r.Tail, "err") || r.LogDigest == "" {
+		t.Fatalf("%+v", r)
+	}
+	containerGone(t, e, s.AttemptID)
+	s = spec(t, env, "sh", "-c", "exit 3")
+	if r := e.Run(context.Background(), s); r.Outcome != evidence.Failed || r.ExitCode != 3 {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestLeastPrivilegeDefaults(t *testing.T) {
+	e, env := setup(t)
+	os.Setenv("AHEADLOOP_TEST_SECRET", "leak")
+	defer os.Unsetenv("AHEADLOOP_TEST_SECRET")
+	script := `set -e
+test "$(id -u)" != "0"
+! touch /etc/x 2>/dev/null
+touch /tmp/ok
+touch /workspace/written
+test -z "$AHEADLOOP_TEST_SECRET"
+! wget -q -T 2 -O /dev/null http://example.com 2>/dev/null
+test "$(cat /sys/fs/cgroup/memory.max)" = "134217728"
+grep -q "^CapEff:.*0000000000000000" /proc/self/status
+! test -e /var/run/docker.sock`
+	s := spec(t, env, "sh", "-c", script)
+	if r := e.Run(context.Background(), s); r.Outcome != evidence.Passed {
+		t.Fatalf("least-privilege expectation failed: %+v", r)
+	}
+}
+
+func TestTimeoutAndCleanup(t *testing.T) {
+	e, env := setup(t)
+	s := spec(t, env, "sleep", "60")
+	s.Check.TimeoutSeconds = 2
+	t0 := time.Now()
+	r := e.Run(context.Background(), s)
+	if r.Outcome != evidence.TimedOut || time.Since(t0) > 20*time.Second {
+		t.Fatalf("%+v after %v", r, time.Since(t0))
+	}
+	containerGone(t, e, s.AttemptID)
+}
+
+func TestCancelStopsContainer(t *testing.T) {
+	e, env := setup(t)
+	s := spec(t, env, "sleep", "60")
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { time.Sleep(1500 * time.Millisecond); cancel() }()
+	r := e.Run(ctx, s)
+	if r.Outcome != evidence.Cancelled {
+		t.Fatalf("%+v", r)
+	}
+	containerGone(t, e, s.AttemptID)
+}
+
+func TestOutputIsBounded(t *testing.T) {
+	e, env := setup(t)
+	s := spec(t, env, "sh", "-c", "head -c 200000 /dev/zero | tr '\\0' 'x'")
+	s.LogLimit = 1000
+	r := e.Run(context.Background(), s)
+	fi, _ := os.Stat(s.LogPath)
+	if r.Outcome != evidence.Passed || !r.LogTruncated || fi.Size() != 1000 || len(r.Tail) > 16<<10 {
+		t.Fatalf("%+v size=%d", r, fi.Size())
+	}
+}
+
+func TestMissingImageIsAnErrorNotAFailure(t *testing.T) {
+	e, _ := setup(t)
+	e2 := &Executor{Instance: e.Instance}
+	if _, err := e2.Resolve(context.Background(), "aheadloop/does-not-exist:never"); err == nil {
+		t.Fatal("resolved a missing image")
+	}
+}
+
+func TestCleanupRemovesLeftovers(t *testing.T) {
+	e, env := setup(t)
+	name := containerName(ids.New("att"))
+	if _, se, err := e.cmd(context.Background(), "create", "--name", name, "--label", "aheadloop.managed=true", "--label", "aheadloop.instance="+e.Instance, env.ImageID, "true"); err != nil {
+		t.Fatal(se)
+	}
+	n, err := e.Cleanup(context.Background())
+	if err != nil || n != 1 {
+		t.Fatalf("cleanup removed %d: %v", n, err)
+	}
+}
+
+// A cache path or mount target with a CSV separator must never reach
+// docker's --mount value: "src=/tmp,dst=/c,src=/etc" makes Docker bind /etc
+// read-write. Args refuses every unsafe mount field (configuration
+// validation refuses them first; this is defense in depth).
+func TestArgsRefusesMountOptionInjection(t *testing.T) {
+	e := &Executor{Instance: "t"}
+	base := func() executor.Spec {
+		return executor.Spec{AttemptID: "att_1", Workspace: "/tmp/ws", CacheDirs: map[string]string{"c": "/home/al/caches/c"},
+			Env:   evidence.Environment{ImageID: "sha256:x"},
+			Check: config.Resolved{Name: "x", Run: []string{"true"}, Network: "none", CPUs: 1, MemoryMB: 64}}
+	}
+	if _, err := e.Args(base()); err != nil {
+		t.Fatal(err)
+	}
+	bad := []string{"/cache,src=/var/run/docker.sock", "/cache,readonly=false", "/c=d", `/c"d`, "/c\nd", "/c\x00d", "/c\x01d", "/c\x7fd", "relative", "/a/../b"}
+	for _, p := range bad {
+		cases := map[string]executor.Spec{}
+		s := base()
+		s.Check.Caches = []config.CacheMount{{Name: "c", Path: p}}
+		cases["cache path"] = s
+		s = base()
+		s.CacheDirs = map[string]string{"c": "/home/al" + strings.TrimPrefix(p, "/") + "/c"}
+		s.Check.Caches = []config.CacheMount{{Name: "c", Path: "/cache"}}
+		cases["cache host dir"] = s
+		s = base()
+		s.Mounts = []executor.Mount{{Source: "/home/al/a", Target: p}}
+		cases["mount target"] = s
+		s = base()
+		s.Mounts = []executor.Mount{{Source: "/home/al/" + p, Target: "/gomod"}}
+		cases["mount source"] = s
+		s = base()
+		s.Workspace = "/tmp/ws" + p
+		cases["workspace"] = s
+		for what, s := range cases {
+			if strings.HasPrefix(what, "cache host") || what == "mount source" || what == "workspace" {
+				if !strings.ContainsAny(p, ",=\"\n\x00\x01\x7f") {
+					continue // only separators make a host path unsafe
+				}
+			}
+			args, err := e.Args(s)
+			if err == nil {
+				t.Errorf("%s %q accepted: %q", what, p, args)
+			}
+		}
+	}
+}
+
+// The default user of checks without "user" (the daemon's uid:gid) is part
+// of the execution profile: it changes file ownership and permission checks.
+func TestRunProfileNamesTheDefaultUser(t *testing.T) {
+	e := &Executor{}
+	want := fmt.Sprintf("docker/v3;pids=1024;user=%d:%d", os.Getuid(), os.Getgid())
+	if got := e.RunProfile(); got != want || Profile != "docker/v3" {
+		t.Fatalf("profile %q, want %q", got, want)
+	}
+}
+
+// fakeDocker is a docker CLI stand-in that logs its arguments.
+func fakeDocker(t *testing.T, script string) (bin, calls string) {
+	t.Helper()
+	dir := t.TempDir()
+	calls = filepath.Join(dir, "calls.log")
+	bin = filepath.Join(dir, "docker")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho \"$@\" >> "+calls+"\n"+script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return bin, calls
+}
+
+// Gate evaluation and read-only views resolve images with WithoutPull: a
+// missing image is then "not available", and docker pull never runs, even
+// on an executor that may pull.
+func TestResolveWithoutPullNeverPulls(t *testing.T) {
+	bin, calls := fakeDocker(t, `case "$1" in
+  version) echo "docker 1.0 linux/arm64"; exit 0;;
+  pull) exit 0;;
+esac
+exit 1
+`)
+	e := &Executor{Binary: bin, AllowPull: true, Instance: "t"}
+	_, err := e.Resolve(executor.WithoutPull(context.Background()), "aheadloop/missing:1")
+	if err == nil || !strings.Contains(err.Error(), "not available locally") {
+		t.Fatalf("got %v", err)
+	}
+	b, _ := os.ReadFile(calls)
+	if strings.Contains(string(b), "pull") {
+		t.Fatalf("docker pull ran:\n%s", b)
+	}
+	// Without the marker the same executor still pulls.
+	e.Resolve(context.Background(), "aheadloop/missing:1")
+	if b, _ := os.ReadFile(calls); !strings.Contains(string(b), "pull --quiet aheadloop/missing:1") {
+		t.Fatalf("an executor that may pull did not:\n%s", b)
+	}
+}
+
+// A Dockerfile "syntax" directive or the BUILDKIT_SYNTAX build argument
+// would let the repository choose the BuildKit frontend (which decides how
+// RUN steps run, network included): the build is refused before docker is
+// invoked.
+func TestBuildRefusesFrontendSelection(t *testing.T) {
+	bin, calls := fakeDocker(t, "exit 1\n")
+	e := &Executor{Binary: bin, Instance: "t"}
+	for name, c := range map[string]struct {
+		dockerfile string
+		args       map[string]string
+	}{
+		"directive":       {"# syntax=evil/frontend:1\nFROM alpine\n", nil},
+		"directive space": {"\xef\xbb\xbf#  Syntax = evil/frontend\nFROM alpine\n", nil},
+		"build arg":       {"FROM alpine\n", map[string]string{"BUILDKIT_SYNTAX": "evil/frontend"}},
+	} {
+		ctxDir := filepath.Join(t.TempDir(), "ctx")
+		os.MkdirAll(ctxDir, 0o755)
+		os.WriteFile(filepath.Join(ctxDir, "Dockerfile"), []byte(c.dockerfile), 0o644)
+		r := e.Build(context.Background(), executor.BuildSpec{AttemptID: "att_1", Context: ctxDir, Tag: "t", LogPath: filepath.Join(t.TempDir(), "log"),
+			Check: config.Resolved{Name: "img", TimeoutSeconds: 30, Network: "none", Build: &config.Build{Dockerfile: "Dockerfile", Args: c.args}}})
+		if r.Outcome != evidence.Errored || !strings.Contains(r.Reason, "frontend") {
+			t.Errorf("%s: %+v", name, r.Result)
+		}
+	}
+	if b, _ := os.ReadFile(calls); len(b) != 0 {
+		t.Fatalf("docker was invoked:\n%s", b)
+	}
+}

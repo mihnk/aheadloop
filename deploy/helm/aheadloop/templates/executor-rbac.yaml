@@ -1,0 +1,66 @@
+{{- if .Values.executor.enabled }}
+{{- $e := .Values.executor }}
+# The executor's own identity: it manages Aheadloop Jobs only in the
+# execution (and build) namespace. Effective privilege of "create jobs":
+# running Pods in that namespace, which Pod Security admission (restricted)
+# and, for builds, the ValidatingAdmissionPolicy bound; no Secret can be
+# read (create and delete only), nothing cluster-wide.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "aheadloop.fullname" . }}-executor
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+automountServiceAccountToken: true
+{{- $nss := list $e.execution.namespace }}
+{{- if and $e.buildkit.enabled (ne $e.buildkit.namespace $e.execution.namespace) }}{{ $nss = append $nss $e.buildkit.namespace }}{{ end }}
+{{- range $nss }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "aheadloop.fullname" $ }}-executor
+  namespace: {{ . }}
+  labels:
+    {{- include "aheadloop.labels" $ | nindent 4 }}
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "aheadloop.fullname" $ }}-executor
+  namespace: {{ . }}
+  labels:
+    {{- include "aheadloop.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "aheadloop.fullname" $ }}-executor
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "aheadloop.fullname" $ }}-executor
+    namespace: {{ $.Release.Namespace }}
+---
+# Execution Pods run as this account: no RBAC, no token mounted.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "aheadloop.fullname" $ }}-exec
+  namespace: {{ . }}
+  labels:
+    {{- include "aheadloop.labels" $ | nindent 4 }}
+automountServiceAccountToken: false
+{{- end }}
+{{- end }}

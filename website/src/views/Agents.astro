@@ -1,0 +1,76 @@
+---
+import Base from '../layouts/Base.astro';
+import Figure from '../components/Figure.astro';
+import PageHead from '../components/PageHead.astro';
+import { getCopy, type Locale } from '../i18n/ui';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = getCopy(locale);
+const g = c.agents;
+---
+
+<Base
+  locale={locale}
+  path="agents"
+  title={`${c.nav.agents} — Aheadloop`}
+  description={g.description}
+>
+  <PageHead eyebrow={g.eyebrow} title={g.title} lead={g.lead} />
+
+  <section class="block">
+    <div class="agent-cards">
+      {g.cards.map((card) => (
+        <article class="agent-card">
+          <h2>{card.name}</h2>
+          <p set:html={card.text} />
+          <code class="cmd">{card.cmd}</code>
+          <small>{card.tested}</small>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="block">
+    <Figure
+      locale={locale}
+      n={4}
+      title={g.lifecycleTitle}
+      tag="tested"
+      caption={g.lifecycleCaption}
+    >
+      <ol class="lifecycle">
+        {g.lifecycle.map(([event, text], i) => (
+          <li class:list={{ async: i === 2 }}>
+            <code>{event}</code>
+            <p>{text}</p>
+          </li>
+        ))}
+      </ol>
+    </Figure>
+  </section>
+
+  <section class="block split">
+    <div>
+      <h2>{g.guardTitle}</h2>
+      <ul class="checklist">
+        {g.guard.map((item) => (
+          <li>{item}</li>
+        ))}
+      </ul>
+    </div>
+    <div>
+      <h2>{g.installTitle}</h2>
+      <dl class="pairs">
+        {g.install.map(([k, v]) => (
+          <div>
+            <dt>{k}</dt>
+            <dd set:html={v} />
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+</Base>

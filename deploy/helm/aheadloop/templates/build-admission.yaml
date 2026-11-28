@@ -1,0 +1,90 @@
+{{- $b := .Values.executor.buildkit }}
+{{- if and .Values.executor.enabled $b.enabled $b.admissionPolicy }}
+# Admits only Aheadloop build Pods in the build namespace: the Pod Security
+# level there is "privileged" (rootless BuildKit), so this policy carries
+# the restrictions that still apply. Cluster-scoped: installed by the
+# administrator who installs the chart; Aheadloop itself gets no
+# cluster-wide permission.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ include "aheadloop.fullname" . }}-build-pods
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        # pods/ephemeralcontainers: adding a debug container is an UPDATE of
+        # that subresource, not of the Pod.
+        resources: ["pods", "pods/ephemeralcontainers"]
+  variables:
+    - name: containers
+      expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
+  validations:
+    - expression: "has(object.metadata.labels) && 'app.kubernetes.io/managed-by' in object.metadata.labels && object.metadata.labels['app.kubernetes.io/managed-by'] == 'aheadloop'"
+      message: "only Aheadloop build Pods run in the build namespace"
+    - expression: "'aheadloop.mihnk.org/kind' in object.metadata.labels && object.metadata.labels['aheadloop.mihnk.org/kind'] == 'build'"
+      message: "only image build Pods run in the build namespace"
+    # The build exceptions (user namespace, unmasked /proc, unconfined
+    # seccomp/AppArmor) are only for the pinned BuildKit image; the trusted
+    # helper containers run the pinned Aheadloop image.
+    - expression: "object.spec.containers.all(c, c.name == 'collect' ? c.image == '{{ include "aheadloop.pinnedImage" . }}' : c.image == '{{ $b.image }}') && (!has(object.spec.initContainers) || object.spec.initContainers.all(c, c.image == '{{ include "aheadloop.pinnedImage" . }}'))"
+      message: "build Pods run only the pinned BuildKit and Aheadloop images"
+    - expression: "!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.secret) || ('aheadloop.mihnk.org/job' in object.metadata.labels && v.secret.secretName == object.metadata.labels['aheadloop.mihnk.org/job']))"
+      message: "a build Pod mounts only its own Job's Secret"
+    - expression: "object.spec.serviceAccountName == '{{ include "aheadloop.fullname" . }}-exec'"
+      message: "build Pods run as the execution service account"
+    - expression: "has(object.spec.automountServiceAccountToken) && object.spec.automountServiceAccountToken == false"
+      message: "no service account token"
+    - expression: "!(has(object.spec.hostNetwork) && object.spec.hostNetwork) && !(has(object.spec.hostPID) && object.spec.hostPID) && !(has(object.spec.hostIPC) && object.spec.hostIPC)"
+      message: "no host namespaces"
+    # Build Pods mount no projected (or any other) volume: the service
+    # account token is not mounted (automountServiceAccountToken: false), so
+    # the API server adds none, and the executor generates only emptyDir and
+    # Secret volumes (a volume has exactly one source).
+    - expression: "!has(object.spec.volumes) || object.spec.volumes.all(v, has(v.emptyDir) || has(v.secret))"
+      message: "only emptyDir and Secret volumes"
+    # Secrets reach build Pods only as the Job's own Secret volume: never
+    # through environment references.
+    - expression: "variables.containers.all(c, !has(c.envFrom) && (!has(c.env) || c.env.all(e, !has(e.valueFrom))))"
+      message: "no environment from Secrets, ConfigMaps or fields"
+    - expression: "!has(object.spec.ephemeralContainers) || size(object.spec.ephemeralContainers) == 0"
+      message: "no ephemeral (debug) containers"
+    # Placement is the scheduler's: a Pod created with nodeName bypasses it
+    # (node selector, affinity, taints). On UPDATE, nodeName is the
+    # scheduler's binding and immutable.
+    - expression: "request.operation != 'CREATE' || !has(object.spec.nodeName) || object.spec.nodeName == ''"
+      message: "build Pods are scheduled, never created with nodeName"
+    # Created by the Job controller for the Job the labels name (the
+    # executor additionally accepts only the Pod whose controller reference
+    # carries the Job's UID). CREATE only: the garbage collector may update
+    # owner references later.
+    - expression: "request.operation != 'CREATE' || (has(object.metadata.ownerReferences) && 'aheadloop.mihnk.org/job' in object.metadata.labels && object.metadata.ownerReferences.exists(r, r.apiVersion == 'batch/v1' && r.kind == 'Job' && has(r.controller) && r.controller == true && r.name == object.metadata.labels['aheadloop.mihnk.org/job']))"
+      message: "build Pods are created by their Aheadloop Job"
+    - expression: "variables.containers.all(c, !has(c.securityContext) || !has(c.securityContext.privileged) || c.securityContext.privileged == false)"
+      message: "no privileged containers"
+    - expression: "variables.containers.all(c, has(c.securityContext) && has(c.securityContext.runAsNonRoot) && c.securityContext.runAsNonRoot == true)"
+      message: "every container runs as non-root"
+    - expression: "variables.containers.all(c, !has(c.securityContext) || !has(c.securityContext.capabilities) || !has(c.securityContext.capabilities.add) || size(c.securityContext.capabilities.add) == 0)"
+      message: "no added capabilities"
+    - expression: "variables.containers.all(c, !has(c.ports) || c.ports.all(p, !has(p.hostPort)))"
+      message: "no host ports"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "aheadloop.fullname" . }}-build-pods
+  labels:
+    {{- include "aheadloop.labels" . | nindent 4 }}
+spec:
+  policyName: {{ include "aheadloop.fullname" . }}-build-pods
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ $b.namespace }}
+{{- end }}

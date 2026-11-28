@@ -1,0 +1,23 @@
+---
+/** The Aheadloop mark: an open loop with a check leaving it, forward. Same paths as frontend/. */
+interface Props {
+  size?: number;
+}
+const { size = 22 } = Astro.props;
+---
+
+<svg
+  class="mark"
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  <path d="M15 6.5H8.5a5.5 5.5 0 0 0 0 11H12"></path>
+  <path d="M12.5 12.2l2.6 2.6L21 8.8"></path>
+</svg>

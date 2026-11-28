@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "project": {"id": "go-monorepo"},
+  "defaults": {"image": "golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280", "timeout_seconds": 600, "cpus": 2, "memory_mb": 2048, "network": "none"},
+  "concurrency": {"max_parallel": 4},
+  "caches": [{"name": "go-build", "path": "/cache/go-build", "scope": "execution"}],
+  "checks": [
+    {"name": "test-money", "run": ["go", "test", "./libs/money/..."], "inputs": ["go.mod", "libs/money/"],
+     "env": {"GOCACHE": "/cache/go-build", "GOFLAGS": "-buildvcs=false -mod=readonly", "GOTOOLCHAIN": "local", "GOPROXY": "off", "CGO_ENABLED": "0"},
+     "caches": ["go-build"], "reuse": "result"},
+    {"name": "test-billing", "run": ["go", "test", "./services/billing/..."], "inputs": ["go.mod", "libs/money/", "services/billing/"],
+     "env": {"GOCACHE": "/cache/go-build", "GOFLAGS": "-buildvcs=false -mod=readonly", "GOTOOLCHAIN": "local", "GOPROXY": "off", "CGO_ENABLED": "0"},
+     "caches": ["go-build"], "reuse": "result"},
+    {"name": "test-catalog", "run": ["go", "test", "./services/catalog/..."], "inputs": ["go.mod", "services/catalog/"],
+     "env": {"GOCACHE": "/cache/go-build", "GOFLAGS": "-buildvcs=false -mod=readonly", "GOTOOLCHAIN": "local", "GOPROXY": "off", "CGO_ENABLED": "0"},
+     "caches": ["go-build"], "reuse": "result"},
+    {"name": "vet", "run": ["go", "vet", "./..."],
+     "env": {"GOCACHE": "/cache/go-build", "GOFLAGS": "-buildvcs=false -mod=readonly", "GOTOOLCHAIN": "local", "GOPROXY": "off", "CGO_ENABLED": "0"},
+     "caches": ["go-build"], "reuse": "result"}
+  ]
+}

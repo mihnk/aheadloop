@@ -1,0 +1,118 @@
+---
+import Base from '../layouts/Base.astro';
+import Figure from '../components/Figure.astro';
+import Loops from '../components/Loops.astro';
+import { getCopy, type Locale } from '../i18n/ui';
+import { localizePath } from '../i18n/utils';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = getCopy(locale);
+const h = c.home;
+const L = (p: string) => localizePath(p, locale);
+---
+
+<Base locale={locale} path="" title={c.meta.title} description={c.meta.description}>
+  <section class="hero">
+    <span class="eyebrow">{h.eyebrow}</span>
+    <h1 set:html={h.title} />
+    <p class="lead">{h.lead}</p>
+    <div class="ctas">
+      <a class="btn btn-primary" href={L('start')}>
+        {h.ctaStart}
+      </a>
+      <a class="btn" href={L('evidence')}>
+        {h.ctaEvidence} <span aria-hidden="true">→</span>
+      </a>
+    </div>
+    <p class="meta">{h.meta}</p>
+  </section>
+
+  <section class="block">
+    <Figure locale={locale} n={1} title={h.loopsTitle} tag="illustrative" caption={h.loopsCaption}>
+      <Loops locale={locale} />
+    </Figure>
+  </section>
+
+  <section class="block">
+    <span class="eyebrow">{h.diffEyebrow}</span>
+    <h2>{h.diffTitle}</h2>
+    <div class="diff" role="table">
+      <div class="diff-row diff-head" role="row">
+        {h.diffCols.map((col) => (
+          <span role="columnheader">{col}</span>
+        ))}
+      </div>
+      {h.diffRows.map(([k, a, b]) => (
+        <div class="diff-row" role="row">
+          <span role="rowheader">{k}</span>
+          <span role="cell">{a}</span>
+          <span role="cell" class="ours">
+            {b}
+          </span>
+        </div>
+      ))}
+    </div>
+    <p class="note">{h.diffNote}</p>
+  </section>
+
+  <section class="block">
+    <span class="eyebrow">{h.pillarsEyebrow}</span>
+    <div class="pillars">
+      {h.pillars.map((p, i) => (
+        <div class="pillar">
+          <span class="num">{String(i + 1).padStart(2, '0')}</span>
+          <h3>{p.title}</h3>
+          <p>{p.text}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="block">
+    <span class="eyebrow">{h.evidenceEyebrow}</span>
+    <h2>{h.evidenceTitle}</h2>
+    <div class="stats">
+      {h.evidence.map((e) => (
+        <div class="stat">
+          <span class={`tag tag-${e.tag}`}>{c.tags[e.tag as 'observed' | 'tested']}</span>
+          <strong>{e.value}</strong>
+          <p>{e.label}</p>
+          <small>{e.source}</small>
+        </div>
+      ))}
+    </div>
+    <a class="more" href={L('evidence')}>
+      {h.evidenceLink} →
+    </a>
+  </section>
+
+  <section class="block">
+    <span class="eyebrow">{h.agentsEyebrow}</span>
+    <h2>{h.agentsTitle}</h2>
+    <div class="agent-row">
+      {h.agents.map((a) => (
+        <div class="agent">
+          <div class="agent-top">
+            <h3>{a.name}</h3>
+            <span>{a.how}</span>
+          </div>
+          <code class="cmd">{a.cmd}</code>
+        </div>
+      ))}
+    </div>
+    <a class="more" href={L('agents')}>
+      {h.agentsLink} →
+    </a>
+  </section>
+
+  <section class="closing">
+    <h2>{h.closingTitle}</h2>
+    <p>{h.closingText}</p>
+    <a class="btn btn-primary" href={L('start')}>
+      {h.ctaStart}
+    </a>
+  </section>
+</Base>

@@ -1,0 +1,32 @@
+// Aheadloop verification in a Jenkins pipeline (runnable example; not
+// validated on a Jenkins instance). Credentials: a "Secret file" for each
+// of ca.pem, cert.pem and key.pem of a ci credential; never pass them as
+// command-line arguments.
+pipeline {
+  agent any
+  options { timeout(time: 70, unit: 'MINUTES') }
+  // AHEADLOOP_PROJECT pins the project. In multibranch pipelines, do not
+  // build pull requests from forks with these credentials (trust settings).
+  environment {
+    AHEADLOOP_SERVER = 'https://aheadloop.example.internal:8443'
+    AHEADLOOP_PROJECT = 'my-project'
+  }
+  stages {
+    stage('Aheadloop') {
+      steps {
+        withCredentials([file(credentialsId: 'aheadloop-ca', variable: 'CA'),
+                         file(credentialsId: 'aheadloop-ci-cert', variable: 'CERT'),
+                         file(credentialsId: 'aheadloop-ci-key', variable: 'KEY')]) {
+          sh '''
+            set -eu
+            umask 077
+            d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+            printf '{"mode":"remote","server":"%s","ca":"%s","cert":"%s","key":"%s"}\n' "$AHEADLOOP_SERVER" "$CA" "$CERT" "$KEY" > "$d/client.json"
+            AHEADLOOP_CLIENT_CONFIG="$d/client.json" aheadloop ci verify --project "$AHEADLOOP_PROJECT" --timeout 60m --report aheadloop-report.json
+          '''
+        }
+      }
+    }
+  }
+  post { always { archiveArtifacts artifacts: 'aheadloop-report.json', allowEmptyArchive: true } }
+}

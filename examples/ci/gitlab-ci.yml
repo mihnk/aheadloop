@@ -1,0 +1,23 @@
+# Aheadloop verification in GitLab CI (runnable example; not validated on a
+# GitLab instance). CI/CD variables: AHEADLOOP_SERVER, and protected,
+# masked file variables AHEADLOOP_CA, AHEADLOOP_CI_CERT, AHEADLOOP_CI_KEY.
+# AHEADLOOP_PROJECT pins the project (a checkout naming another one is
+# refused). Protected variables are not exposed to pipelines of unprotected
+# branches, merge request pipelines or forks: with this rule only commits on
+# protected branches are verified, merge requests are not.
+aheadloop:
+  image: debian:stable-slim # any image with git and the aheadloop binary
+  variables:
+    GIT_DEPTH: "1"
+    GIT_SUBMODULE_STRATEGY: none
+  rules:
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - umask 077
+    # the file variables are read in place: no copy outlives the job
+    - d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT
+    - printf '{"mode":"remote","server":"%s","ca":"%s","cert":"%s","key":"%s"}\n' "$AHEADLOOP_SERVER" "$AHEADLOOP_CA" "$AHEADLOOP_CI_CERT" "$AHEADLOOP_CI_KEY" > "$d/client.json"
+    - AHEADLOOP_CLIENT_CONFIG="$d/client.json" aheadloop ci verify --project "$AHEADLOOP_PROJECT" --timeout 60m --report aheadloop-report.json
+  artifacts:
+    when: always
+    paths: [aheadloop-report.json]
