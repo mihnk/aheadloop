@@ -15,6 +15,12 @@ const GoImage = "golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10
 // Go modules get build/vet/fmt/test checks; anything else gets a single
 // placeholder check the user must edit.
 //
+// fmt is proposed as optional: reported, never failing a gate. Existing
+// repositories are often not clean under the newest gofmt, and a first
+// verification that fails on code nobody touched says nothing about the
+// user's work. The user can make it required (a strengthening, approved
+// like any policy change). Policies already approved are not affected.
+//
 // build, vet and test mount the project's Go build cache (fast, but mutable
 // shared state), so they share identical in-flight executions only. fmt
 // reads nothing but the sources and opts into completed-result reuse.
@@ -34,8 +40,8 @@ func Template(workspace string) Config {
 				{Name: "build", Run: []string{"go", "build", "./..."}, Env: goEnv(), Caches: []string{"go-build"}},
 				{Name: "vet", Run: []string{"go", "vet", "./..."}, Env: goEnv(), Caches: []string{"go-build"}, DependsOn: []string{"build"}},
 				// fmt prints the diff gofmt wants, so the failure is actionable for
-				// an agent that cannot run gofmt itself.
-				{Name: "fmt", Run: []string{"sh", "-c", "out=\"$(gofmt -l -d .)\"; test -z \"$out\" || { printf '%s\\n' \"$out\"; echo 'gofmt: the files above are not formatted (apply the diff, or run gofmt -w)'; exit 1; }"}, Env: goEnv(), Reuse: ReuseResult},
+				// an agent that cannot run gofmt itself. Optional (see Template).
+				{Name: "fmt", Run: []string{"sh", "-c", "out=\"$(gofmt -l -d .)\"; test -z \"$out\" || { printf '%s\\n' \"$out\"; echo 'gofmt: the files above are not formatted (apply the diff, or run gofmt -w)'; exit 1; }"}, Env: goEnv(), Reuse: ReuseResult, Required: &f},
 				{Name: "test", Run: []string{"go", "test", "./..."}, Env: goEnv(), Caches: []string{"go-build"}, DependsOn: []string{"build"}},
 				{Name: "test-uncached", Run: []string{"go", "test", "-count=1", "./..."}, Env: goEnv(), Caches: []string{"go-build"}, Reuse: ReuseNone, Required: &f, DependsOn: []string{"build"}},
 			},
@@ -110,7 +116,7 @@ func goWithModules(id string) Config {
 				Outputs: []Output{{Name: "modules", Path: "gomod/", MaxMB: 4096, Exclude: []string{"cache/download/sumdb/"}}}},
 			{Name: "build", Run: []string{"go", "build", "./..."}, Env: env, Uses: mods, Caches: []string{"go-build"}},
 			{Name: "vet", Run: []string{"go", "vet", "./..."}, Env: env, Uses: mods, Caches: []string{"go-build"}, DependsOn: []string{"build"}},
-			{Name: "fmt", Run: []string{"sh", "-c", "out=\"$(gofmt -l -d .)\"; test -z \"$out\" || { printf '%s\\n' \"$out\"; echo 'gofmt: the files above are not formatted (apply the diff, or run gofmt -w)'; exit 1; }"}, Env: goEnv(), Reuse: ReuseResult},
+			{Name: "fmt", Run: []string{"sh", "-c", "out=\"$(gofmt -l -d .)\"; test -z \"$out\" || { printf '%s\\n' \"$out\"; echo 'gofmt: the files above are not formatted (apply the diff, or run gofmt -w)'; exit 1; }"}, Env: goEnv(), Reuse: ReuseResult, Required: &f},
 			{Name: "test", Run: []string{"go", "test", "./..."}, Env: env, Uses: mods, Caches: []string{"go-build"}, DependsOn: []string{"build"}},
 			{Name: "test-uncached", Run: []string{"go", "test", "-count=1", "./..."}, Env: env, Uses: mods, Caches: []string{"go-build"}, Reuse: ReuseNone, Required: &f, DependsOn: []string{"build"}},
 		},
