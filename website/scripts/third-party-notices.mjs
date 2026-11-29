@@ -1,5 +1,6 @@
 // Writes dist/THIRD_PARTY_NOTICES.txt after `astro build`: the built site
-// ships the Inter and JetBrains Mono web fonts (SIL Open Font License 1.1),
+// ships the Inter, JetBrains Mono and League Spartan web fonts (SIL Open Font
+// License 1.1),
 // whose license must accompany them. Every third-party package whose files
 // are copied into dist/ is listed in `shipped`, with the license files it
 // ships; a missing license file fails the build. Node standard library only.
@@ -14,6 +15,10 @@ const shipped = [
   {
     name: '@fontsource/jetbrains-mono',
     what: 'JetBrains Mono web fonts (dist/_astro/jetbrains-mono-*)',
+  },
+  {
+    name: '@fontsource/league-spartan',
+    what: 'League Spartan web fonts, weights 500 and 600 (dist/_astro/league-spartan-*)',
   },
 ];
 

@@ -2,8 +2,8 @@
 
 Source for [aheadloop.mihnk.org](https://aheadloop.mihnk.org), the Aheadloop
 product page. A static [Astro](https://astro.build) site in English (`/`) and
-Turkish (`/tr/`). Fonts (Inter, JetBrains Mono) are bundled, so the page makes
-no third-party requests.
+Turkish (`/tr/`). Fonts (League Spartan, Inter, JetBrains Mono) are bundled, so
+the page makes no third-party requests.
 
 This is the public product page, not the web console. The console that
 `aheadloop ui` serves is built from `../frontend/` and embedded in the binary.
@@ -33,14 +33,14 @@ The two are independent: they share the mark and the colour tokens, no code.
 
 ## Pages
 
-| Path (EN · TR under `/tr/`) | Purpose                                                                                              |
-| --------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `/`                         | The difference from classic CI: two loops (Fig. 1), a comparison table, principles, evidence, agents |
-| `/product/`                 | How it works: one session (Fig. 2), architecture (Fig. 3), the four parts, gate states, feedback     |
-| `/agents/`                  | Claude Code, Codex and CLI agents; hook lifecycle (Fig. 4); safeguards; install guarantees           |
-| `/evidence/`                | Correctness tests, real agent sessions, what is not measured yet; each with its source               |
-| `/start/`                   | Requirements, five commands, `aheadloop.json` and CLI reference                                      |
-| `/roadmap/`                 | Works today, not yet, limits                                                                         |
+| Path (EN · TR under `/tr/`) | Purpose                                                                                                 |
+| --------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `/`                         | Landing: the real recording (Fig. 1), the problem, how it works (Fig. 2), modes (Fig. 3), start, limits |
+| `/product/`                 | How it works: one session, the four architecture panels, the four parts, gate states, feedback          |
+| `/agents/`                  | Claude Code, Codex and CLI agents; hook lifecycle (Fig. 4); safeguards; install guarantees              |
+| `/evidence/`                | Correctness tests, real agent sessions, what is not measured yet; each with its source                  |
+| `/start/`                   | Requirements, five commands, `aheadloop.json` and CLI reference                                         |
+| `/roadmap/`                 | Works today, not yet, limits                                                                            |
 
 Views live in `src/views/`; `src/pages/` only routes. All copy is in
 `src/i18n/en.ts`; `tr.ts` is typed against it, so a missing translation fails the
@@ -48,16 +48,19 @@ typecheck.
 
 ## Design
 
-An engineering journal rather than a landing page: paper and ink (dark follows
-the system), hairlines instead of boxes, numbered figures. Every figure and
-evidence block carries a provenance tag (illustrative, tested, or observed with
-real agents) and names its source in the repository. Colour is used only for
-meaning: teal for the agent working, amber for waiting, green/red for
-passed/failed.
+The approved final design (mihnk identity): League Spartan for headings, Inter
+for body text, JetBrains Mono for technical text; navy accent, a small yellow
+marker. Light is the default; the header button switches to dark and the choice
+is kept in `localStorage` (applied before first paint, no flash). Tokens are at
+the top of `src/styles/global.css`; the landing page, header, footer and
+architecture panels are in `src/styles/landing.css` (classes prefixed `l-`).
+Status colours appear only next to real product states.
 
-Motion is limited to Fig. 1 (dots travelling the two loops) and Fig. 2 (a
-playhead highlighting the current step). Both are decorative: everything is
-readable without them, and they are off with `prefers-reduced-motion`.
+Product visuals come only from the real recording (`public/media/`: the video,
+its WebVTT captions, poster and four crops). Diagrams that are not captures are
+labelled illustrative. Every figure and evidence block names its source in the
+repository. The other figure with motion, the session story on `/product/`, is
+decorative and off with `prefers-reduced-motion`.
 
 ## development
 

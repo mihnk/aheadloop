@@ -3,6 +3,14 @@
 **Continuous verification for coding agents.** Verify code while agents work, coordinate
 execution across shared infrastructure, and carry trusted verification evidence into CI.
 
+Status: early alpha · [`0.1.0-alpha.1`](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1) · Apache-2.0 · macOS and Linux.
+Expect incompatible changes between alpha releases ([docs/releasing.md](docs/releasing.md#alpha-stability)).
+
+![Claude Code edits a Go service; Aheadloop reports a failing check to the agent, the agent fixes it, and the gate passes.](docs/images/aheadloop-demo.gif)
+
+Real recording of the published alpha with Claude Code (controlled demo: one bug planted in
+`libs/money`). [Watch the full 64 s video with captions](https://aheadloop.mihnk.org/#top).
+
 Aheadloop is self-hosted verification infrastructure for developers and coding agents. It runs a
 project's builds, tests and other checks against immutable snapshots of a workspace while the
 agent keeps working, and answers one question precisely: did this exact code pass the project's
@@ -14,10 +22,13 @@ It helps most when those checks take long enough that running them by hand after
 is a chore, or when several agent sessions work at once. If your checks finish in seconds and you
 review every change as the agent makes it, you probably do not need it.
 
-Status: early alpha. The current release is [`0.1.0-alpha.1`](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1). Expect incompatible
-changes between alpha releases ([docs/releasing.md](docs/releasing.md#alpha-stability)).
+## Use it
 
-![The console: a CI request with a server-verified commit, reused and fresh checks](docs/images/console-ci-request.png)
+| You are | Mode | Start here |
+| --- | --- | --- |
+| A developer with Claude Code or Codex | Standalone daemon, local Docker | [Quick start](#quick-start-standalone) |
+| A team sharing verification | Central server, remote workers, mutual TLS | [docs/distributed-deployment.md](docs/distributed-deployment.md) |
+| A platform team | Helm chart, Kubernetes Jobs, `aheadloop ci verify` | [docs/kubernetes.md](docs/kubernetes.md) · [docs/ci.md](docs/ci.md) |
 
 ## The problem
 
@@ -28,6 +39,11 @@ environment. A result for an earlier edit, a cached shortcut that skipped verifi
 check an agent quietly weakened must never make unverified code look verified.
 
 ## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.png">
+  <img alt="Aheadloop modes: standalone daemon with local Docker, and a central server with remote workers" src="docs/images/architecture-light.png">
+</picture>
 
 - **Sessions.** Each agent or developer works in a session bound to a workspace. Agent
   integrations create sessions automatically.
@@ -51,6 +67,8 @@ check an agent quietly weakened must never make unverified code look verified.
   Dependency caches accelerate tools but are never evidence.
 - **Executors.** Checks run in hardened Docker containers locally, on remote Docker workers of a
   central server, or as Kubernetes Jobs.
+
+![The console: a CI request with a server-verified commit, reused and fresh checks](docs/images/console-ci-request.png)
 
 ## Capabilities
 

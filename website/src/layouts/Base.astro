@@ -2,7 +2,10 @@
 import '@fontsource-variable/inter';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/league-spartan/500.css';
+import '@fontsource/league-spartan/600.css';
 import '../styles/global.css';
+import '../styles/landing.css';
 import Mark from '../components/Mark.astro';
 import { getCopy, locales, localeNames, localeTags, type Locale } from '../i18n/ui';
 import { localizePath } from '../i18n/utils';
@@ -15,11 +18,16 @@ interface Props {
   description: string;
   /** Keep non-canonical pages (404) out of search results. */
   noindex?: boolean;
+  /** Full-width main (the landing page draws its own section widths). */
+  bare?: boolean;
 }
 
-const { locale, path, title, description, noindex = false } = Astro.props;
+const { locale, path, title, description, noindex = false, bare = false } = Astro.props;
 const c = getCopy(locale);
 const L = (p: string) => localizePath(p, locale);
+const home = L('');
+const docs = 'https://github.com/mihnk/aheadloop/blob/main/docs/getting-started.md';
+const repo = 'https://github.com/mihnk/aheadloop';
 
 const canonical = new URL(L(path), Astro.site);
 const ogImage = new URL('/og.png', Astro.site);
@@ -27,12 +35,20 @@ const alternates = noindex
   ? []
   : locales.map((code) => ({ code, href: new URL(localizePath(path, code), Astro.site).href }));
 
-const nav = [
+const sections = [
+  { href: `${home}#how`, label: c.nav.how },
+  { href: `${home}#use`, label: c.nav.use },
+  { href: `${home}#start`, label: c.nav.start },
+  { href: docs, label: c.nav.docs },
+];
+const pages = [
   { path: 'product', label: c.nav.product },
   { path: 'agents', label: c.nav.agents },
   { path: 'evidence', label: c.nav.evidence },
+  { path: 'start', label: c.nav.start },
   { path: 'roadmap', label: c.nav.roadmap },
 ];
+const langPath = path === '404' ? '' : path;
 ---
 
 <!doctype html>
@@ -40,6 +56,13 @@ const nav = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      try {
+        if (localStorage.getItem('aheadloop-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    </script>
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -58,82 +81,196 @@ const nav = [
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fbfbfa" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Aheadloop" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:locale" content={locale === 'tr' ? 'tr_TR' : 'en_US'} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImage} />
   </head>
   <body>
-    <header class="top">
-      <div class="top-in">
-        <a class="brand" href={L('')} aria-label={c.nav.home}>
-          <Mark size={20} />
-          aheadloop
-        </a>
-        <nav class="nav" aria-label={c.nav.label}>
-          {nav.map((n) => (
-            <a href={L(n.path)} aria-current={n.path === path ? 'page' : undefined}>
-              {n.label}
-            </a>
-          ))}
-        </nav>
-        <div class="top-end">
-          <nav class="lang" aria-label={c.nav.lang}>
-            {locales.map((code) => (
-              <a
-                href={localizePath(path === '404' ? '' : path, code)}
-                hreflang={localeTags[code]}
-                lang={localeTags[code]}
-                aria-current={code === locale ? 'true' : undefined}
-                title={localeNames[code]}
-              >
-                {code}
-              </a>
+    <div class="l-root">
+      <header class="l-top">
+        <div class="l-wrap l-bar">
+          <a class="l-logo" href={home} aria-label={c.nav.home}>
+            <Mark size={20} />
+            aheadloop<small>{c.nav.by}</small>
+          </a>
+          <nav class="l-nav" aria-label={c.nav.label}>
+            {sections.map((s) => (
+              <a href={s.href}>{s.label}</a>
             ))}
           </nav>
-          <a class="btn btn-sm btn-primary" href={L('start')}>
-            {c.nav.start}
-          </a>
+          <div class="l-right">
+            <nav class="l-lang" aria-label={c.nav.lang}>
+              {locales.map((code, i) => (
+                <>
+                  {i > 0 && ' · '}
+                  <a
+                    href={localizePath(langPath, code)}
+                    hreflang={localeTags[code]}
+                    lang={localeTags[code]}
+                    aria-current={code === locale ? 'true' : undefined}
+                    title={localeNames[code]}
+                  >
+                    {code.toUpperCase()}
+                  </a>
+                </>
+              ))}
+            </nav>
+            <button class="l-icon-btn" type="button" data-theme-toggle aria-label={c.nav.theme}>
+              <span class="only-light">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+                </svg>
+              </span>
+              <span class="only-dark">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>
+                </svg>
+              </span>
+            </button>
+            <a class="l-gh" href={repo}>
+              {c.nav.github}
+            </a>
+            <button
+              class="l-icon-btn l-menu"
+              type="button"
+              data-menu-toggle
+              aria-label={c.nav.menu}
+              aria-controls="site-menu"
+              aria-expanded="false"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M4 7h16M4 12h16M4 17h16"></path>
+              </svg>
+            </button>
+          </div>
         </div>
-      </div>
-    </header>
+        <nav class="l-sheet" id="site-menu" aria-label={c.nav.label} hidden>
+          {sections.map((s) => (
+            <a href={s.href}>{s.label}</a>
+          ))}
+          <a href={repo}>{c.nav.github}</a>
+          {locales
+            .filter((code) => code !== locale)
+            .map((code) => (
+              <a
+                href={localizePath(langPath, code)}
+                hreflang={localeTags[code]}
+                lang={localeTags[code]}
+              >
+                {localeNames[code]}
+              </a>
+            ))}
+        </nav>
+      </header>
+    </div>
 
-    <main>
+    <main class:list={[{ bare }]}>
       <slot />
     </main>
 
-    <footer class="foot">
-      <div class="foot-in">
-        <div class="foot-brand">
-          <a class="brand" href={L('')}>
+    <div class="l-root">
+      <footer>
+        <div class="l-wrap l-foot">
+          <a class="l-logo" href={home} style="font-size:17px">
             <Mark size={20} />
             aheadloop
           </a>
-          <p>{c.footer.tagline}</p>
+          <span set:html={c.footer.project} />
+          <a href={repo}>{c.nav.github}</a>
+          <a href={docs}>{c.nav.docs}</a>
+          <a href={`${repo}/releases`}>{c.footer.releases}</a>
+          <a href={`${repo}/blob/main/docs/security.md`}>{c.footer.security}</a>
+          <nav class="l-pages" aria-label={c.footer.pages}>
+            {pages.map((n) => (
+              <a href={L(n.path)} aria-current={n.path === path ? 'page' : undefined}>
+                {n.label}
+              </a>
+            ))}
+          </nav>
+          <span class="l-sp l-mono" style="font-size:12px">
+            {locales.map((code, i) => (
+              <>
+                {i > 0 && ' · '}
+                <a
+                  href={localizePath(langPath, code)}
+                  hreflang={localeTags[code]}
+                  lang={localeTags[code]}
+                >
+                  {code.toUpperCase()}
+                </a>
+              </>
+            ))}
+          </span>
         </div>
-        <nav aria-label={c.footer.product}>
-          <h2>{c.footer.product}</h2>
-          <a href={L('product')}>{c.nav.product}</a>
-          <a href={L('agents')}>{c.nav.agents}</a>
-          <a href={L('start')}>{c.nav.start}</a>
-        </nav>
-        <nav aria-label={c.footer.project}>
-          <h2>{c.footer.project}</h2>
-          <a href={L('evidence')}>{c.nav.evidence}</a>
-          <a href={L('roadmap')}>{c.nav.roadmap}</a>
-          <a href="https://mihnk.org">mihnk.org</a>
-        </nav>
-        <p class="foot-note">
-          <span class="pill">{c.nav.status}</span>
-          {c.footer.note}
-        </p>
-      </div>
-    </footer>
+      </footer>
+    </div>
+
+    <script is:inline>
+      (function () {
+        var KEY = 'aheadloop-theme';
+        document.querySelectorAll('[data-theme-toggle]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var dark = document.documentElement.classList.toggle('dark');
+            try {
+              localStorage.setItem(KEY, dark ? 'dark' : 'light');
+            } catch (e) {}
+          });
+        });
+        var m = document.querySelector('[data-menu-toggle]');
+        var sheet = document.getElementById('site-menu');
+        if (m && sheet) {
+          m.addEventListener('click', function () {
+            var open = sheet.hasAttribute('hidden');
+            if (open) sheet.removeAttribute('hidden');
+            else sheet.setAttribute('hidden', '');
+            m.setAttribute('aria-expanded', open ? 'true' : 'false');
+          });
+          sheet.querySelectorAll('a').forEach(function (a) {
+            a.addEventListener('click', function () {
+              sheet.setAttribute('hidden', '');
+              m.setAttribute('aria-expanded', 'false');
+            });
+          });
+        }
+      })();
+    </script>
   </body>
 </html>
