@@ -61,7 +61,8 @@ jobs:
 
   # Deploys exactly the dist/ the build job checked. Needs the repository
   # secret CLOUDFLARE_API_TOKEN (Account: Workers Scripts: Edit) and the
-  # variable CLOUDFLARE_ACCOUNT_ID; without them it fails and deploys nothing.
+  # variable CLOUDFLARE_ACCOUNT_ID; until both exist it deploys nothing and
+  # says so in a warning (deploy by hand meanwhile: website/README.md).
   deploy:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -99,7 +100,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN (secret) or CLOUDFLARE_ACCOUNT_ID (variable) is not set; nothing deployed"
-            exit 1
+            echo "::warning::CLOUDFLARE_API_TOKEN (secret) or CLOUDFLARE_ACCOUNT_ID (variable) is not set; nothing was deployed"
+            exit 0
           fi
           npx wrangler deploy
