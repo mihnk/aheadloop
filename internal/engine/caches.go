@@ -201,8 +201,30 @@ func (e *Engine) scanCaches(ctx context.Context, busy map[string]bool) []CacheIn
 			}
 		}
 	}
+	// An executor that keeps caches outside the directories (Docker
+	// volumes) reports their sizes, added to the directory's own content
+	// (written before volumes were used, or by another executor), so
+	// neither escapes the size bound.
+	if cs, ok := e.o.Executor.(cacheStore); ok {
+		dirs := make([]string, len(out))
+		for i, ci := range out {
+			dirs[i] = ci.Dir
+		}
+		if sizes, ok := cs.CacheSizes(ctx, dirs); ok {
+			for i := range out {
+				out[i].Bytes += sizes[out[i].Dir]
+			}
+		}
+	}
 	sort.Slice(out, func(i, j int) bool { return out[i].LastUsed.After(out[j].LastUsed) })
 	return out
+}
+
+// cacheStore is an executor that keeps dependency caches outside their
+// host directories (the Docker executor's cache volumes).
+type cacheStore interface {
+	CacheSizes(ctx context.Context, dirs []string) (map[string]int64, bool)
+	RemoveCache(dir string) error
 }
 
 // CacheStorage is the measured storage of all cache layers.
@@ -495,6 +517,9 @@ func (e *Engine) removeCacheDir(dir string) error {
 	}
 	fi, err := os.Lstat(clean)
 	if errors.Is(err, fs.ErrNotExist) {
+		if cs, ok := e.o.Executor.(cacheStore); ok {
+			return cs.RemoveCache(clean) // a volume can outlive its directory
+		}
 		return nil
 	}
 	if err != nil {
@@ -502,6 +527,11 @@ func (e *Engine) removeCacheDir(dir string) error {
 	}
 	if !fi.IsDir() {
 		return os.Remove(clean) // a symlink or file is removed itself, never followed
+	}
+	if cs, ok := e.o.Executor.(cacheStore); ok {
+		if err := cs.RemoveCache(clean); err != nil {
+			return err // the directory stays: the volume is retried with it
+		}
 	}
 	return e.trash(clean) // renamed first: an interrupted removal leaves nothing half-deleted
 }

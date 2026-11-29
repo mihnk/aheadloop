@@ -153,6 +153,8 @@ func (c *Config) validateArtifacts(v2 bool, add func(string, ...any)) {
 			for _, x := range o.Exclude {
 				if _, err := path.Match(strings.TrimSuffix(x, "/"), "x"); err != nil || x == "" || strings.HasPrefix(x, "/") {
 					add("%s: output %q exclude pattern %q is invalid", where, o.Name, x)
+				} else if msg := recursiveGlob(x); msg != "" {
+					add("%s: output %q exclude pattern %q: %s", where, o.Name, x, msg)
 				}
 			}
 		}

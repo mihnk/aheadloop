@@ -3,7 +3,7 @@ VERSION ?= 0.1.0-dev
 BIN     ?= bin/aheadloop
 PREFIX  ?= $(HOME)/.local
 
-.PHONY: build build-ui ui-assets install test test-short test-e2e test-ui-e2e vet demo perf clean
+.PHONY: build build-ui ui-assets install test test-short test-e2e test-ui-e2e vet demo perf clean release-candidate release-image-candidate
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o $(BIN) ./cmd/aheadloop
@@ -42,6 +42,16 @@ demo:
 
 perf:
 	./scripts/perf.sh
+
+# Release artifacts (docs/releasing.md): archives, checksums, SBOMs, chart
+# and an OCI image layout in dist/. Candidates are development builds; the
+# release workflow adds --release on a clean tagged checkout.
+RELEASE_VERSION ?= 0.1.0-alpha.1
+release-candidate:
+	./scripts/release-build.sh --version $(RELEASE_VERSION) --out dist/$(RELEASE_VERSION)
+
+release-image-candidate:
+	./scripts/release-image.sh --version $(RELEASE_VERSION) --out dist/$(RELEASE_VERSION)-image
 
 clean:
 	rm -f $(BIN)

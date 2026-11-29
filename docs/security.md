@@ -23,6 +23,9 @@ This document states what Aheadloop protects, how, and what it does not claim. D
   check depends only on its identified inputs.
 - **No power-loss durability guarantee.** Crash tests kill processes; durability across power loss
   depends on the storage honouring fsync.
+- **No signed artifacts unless stated.** Release archives come with SHA-256 checksums. Image
+  signatures and provenance attestations exist only for releases whose page lists them
+  ([releasing.md](releasing.md#signing-and-provenance)); locally built candidates have neither.
 
 ## Trust boundaries
 
@@ -70,11 +73,10 @@ Limitations specific to standalone mode:
 
 - No authentication: any process of the same OS user can use the daemon socket, approve
   policies or obtain a console sign-in link.
-- On Linux, `aheadloop ui` opens the browser with the one-time sign-in code in the command line
-  (`xdg-open URL#login=…`), and other local users can read process command lines unless `/proc`
-  is mounted with `hidepid`. On a host shared with other users, run `aheadloop ui --no-open` and
-  paste the printed link into the browser yourself. The code is single-use and expires after 2
-  minutes; whoever redeems it first gets a 12-hour read-only console session.
+- `aheadloop ui` never puts the one-time sign-in code on a command line (other local users can
+  read process arguments): it writes the link into an owner-only file in the home's run directory
+  (0700) that redirects the browser, opens that file, and removes it after 10 seconds. Verified in
+  Chrome; `aheadloop ui --no-open` prints the link instead.
 - Docker access is root-equivalent on Linux.
 - Missing images are pulled with the host's Docker credentials; pin images by digest.
 - `network: bridge` gives a check outbound access; such checks cannot use result reuse.

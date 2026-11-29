@@ -45,11 +45,16 @@ trap cleanup_bg EXIT
 [ -x "$BIN" ] || { echo "build first: make build" >&2; exit 2; }
 kc version >/dev/null 2>&1 || { echo "cluster context $KCTX is not reachable (scripts/k8s-kind-up.sh creates the local kind cluster)" >&2; exit 2; }
 
-# k8s_image: builds the Aheadloop image and makes it available to the kind
-# nodes under its digest reference (nothing is pushed to any registry).
+# k8s_image: builds the Aheadloop image (or uses AL_IMAGE, for example a
+# release candidate loaded by scripts/release-image.sh --load) and makes it
+# available to the kind nodes under its digest reference (nothing is pushed
+# to any registry). A local build records no commit.
 k8s_image() {
-  (cd "$ROOT" && docker buildx build -q --load -t "$IMAGE_REPO:$IMAGE_TAG" --build-arg VERSION="${AL_VERSION:-0.1.0-dev}" \
-    --build-arg REVISION="${AL_REVISION:-local}" . >/dev/null)
+  if [ -n "${AL_IMAGE:-}" ]; then
+    docker tag "$AL_IMAGE" "$IMAGE_REPO:$IMAGE_TAG"
+  else
+    (cd "$ROOT" && docker buildx build -q --load -t "$IMAGE_REPO:$IMAGE_TAG" --build-arg VERSION="${AL_VERSION:-0.1.0-dev}" . >/dev/null)
+  fi
   DIGEST=$(docker image inspect "$IMAGE_REPO:$IMAGE_TAG" --format '{{.Id}}')
   if kind get clusters 2>/dev/null | grep -qx "$KIND_CLUSTER"; then
     kind load docker-image "$IMAGE_REPO:$IMAGE_TAG" --name "$KIND_CLUSTER" >/dev/null 2>&1

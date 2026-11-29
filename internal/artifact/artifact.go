@@ -78,6 +78,24 @@ func inside(rel, target string) bool {
 // patterns) and outputs above their size bound are refused. New content is
 // admitted against the object store's hard limit before it is stored.
 func Publish(objs *cas.Store, workspace string, out config.Output) (Published, error) {
+	return PublishWith(objs, workspace, out, PublishOptions{})
+}
+
+// PublishOptions qualify an output.
+type PublishOptions struct {
+	// VerifiedModules: the output is the module cache of a verify
+	// "go-modules" phase. Its content is exactly the modules go.sum pins
+	// (the phase starts from an empty cache and fails if go.sum changes), not
+	// files from the workspace, so files that look like credentials (test
+	// certificates of dependencies) are not refused.
+	VerifiedModules bool
+}
+
+// maxSecretPaths bounds the secret-looking paths a refusal names.
+const maxSecretPaths = 20
+
+// PublishWith is Publish with options.
+func PublishWith(objs *cas.Store, workspace string, out config.Output, opt PublishOptions) (Published, error) {
 	var p Published
 	rel := strings.TrimSuffix(out.Path, "/")
 	full := filepath.Join(workspace, filepath.FromSlash(rel))
@@ -96,12 +114,21 @@ func Publish(objs *cas.Store, workspace string, out config.Output) (Published, e
 	userExclude := snapshot.NewMatcherOnly(out.Exclude)
 	var m snapshot.Manifest
 	sources := map[string]string{} // digest -> a file with that content
+	var secrets []string           // every secret-looking path is reported at once (bounded)
+	secretCount := 0
 	add := func(rel, name string, mode fs.FileMode, size int64) error {
 		if userExclude.Excluded(rel) {
 			return nil
 		}
-		if exclude.Excluded(rel) {
-			return fmt.Errorf("%w: %s (exclude it in the output's exclude patterns if it is not secret)", ErrSecret, rel)
+		if !opt.VerifiedModules && exclude.Excluded(rel) {
+			secretCount++
+			if len(secrets) < maxSecretPaths {
+				secrets = append(secrets, rel)
+			}
+			return nil
+		}
+		if secretCount > 0 {
+			return nil // refused anyway: keep walking only to name the other paths
 		}
 		if m.Bytes += size; m.Bytes > limit {
 			return fmt.Errorf("%w: %s is larger than %d MiB", ErrTooLarge, out.Path, limit>>20)
@@ -169,12 +196,32 @@ func Publish(objs *cas.Store, workspace string, out config.Output) (Published, e
 	default:
 		return p, fmt.Errorf("%w: %s is not a file or directory", ErrUnsafe, out.Path)
 	}
+	if secretCount > 0 {
+		more := ""
+		if secretCount > len(secrets) {
+			more = fmt.Sprintf(" and %d more", secretCount-len(secrets))
+		}
+		return p, fmt.Errorf("%w: %d file(s): %s%s (exclude them in the output's exclude patterns if they are not secret)",
+			ErrSecret, secretCount, strings.Join(secrets, ", "), more)
+	}
 	if err := snapshot.ValidateManifest(m); err != nil {
 		return p, fmt.Errorf("%w: %v", ErrUnsafe, err)
 	}
+	// An object already stored under a digest is read and verified before
+	// it is relied on: a damaged one (quarantined by Verify) is stored again
+	// from the output just hashed, so one passed execution repairs every
+	// damaged file of its artifact, not only the first one a consumer hit.
+	lease := objs.Lease()
+	defer lease()
+	present := map[string]bool{}
 	var need int64
 	for _, e := range m.Entries {
-		if e.Type == "file" && !objs.Has(e.Digest) {
+		if _, seen := present[e.Digest]; e.Type != "file" || seen {
+			continue
+		}
+		ok := objs.Has(e.Digest) && objs.Verify(e.Digest) == nil
+		present[e.Digest] = ok
+		if !ok {
 			need += e.Size
 		}
 	}
@@ -183,11 +230,9 @@ func Publish(objs *cas.Store, workspace string, out config.Output) (Published, e
 		return p, err
 	}
 	defer release()
-	lease := objs.Lease()
-	defer lease()
 	stored := map[string]bool{}
 	for _, e := range m.Entries {
-		if e.Type != "file" || stored[e.Digest] || objs.Has(e.Digest) {
+		if e.Type != "file" || stored[e.Digest] || present[e.Digest] {
 			continue
 		}
 		stored[e.Digest] = true

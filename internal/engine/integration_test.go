@@ -334,3 +334,78 @@ func boundTo(g *GateResult, check, req string) bool {
 	}
 	return false
 }
+
+// A background pass is announced only when every required check passed: a
+// required check that errored while an optional check still runs is not a
+// pass (the request ends errored and the watcher hears no success).
+func TestWatchNeverReportsPassForErroredRequiredCheck(t *testing.T) {
+	h := newHarness(t, fastDebounce)
+	ws := h.workspace(`{
+ "version": 1,
+ "project": {"id": "demo"},
+ "defaults": {"image": "img:1", "timeout_seconds": 5},
+ "checks": [
+  {"name": "build", "run": ["fake", "crash"]},
+  {"name": "lint", "run": ["fake", "sleep=600"], "required": false}
+ ]
+}`, "ok")
+	s := h.session(ws, "a")
+	r, _ := h.e.Signal(ChangeInput{Session: s.ID})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	w, err := h.e.Watch(ctx, WatchInput{Session: s.ID, Token: r.Token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.Status == WatchPassed || w.Status == WatchReported {
+		t.Fatalf("errored required check announced as a pass: %+v", w)
+	}
+	if w.Request == nil || status(w.Request, "build") != "error" {
+		t.Fatalf("unexpected watch result: %+v", w)
+	}
+}
+
+// A request for content that an earlier, superseded request of the session
+// is already verifying adopts the running execution instead of cancelling
+// and restarting it; a request for changed content still cancels it.
+func TestSupersedingRequestAdoptsIdenticalExecutions(t *testing.T) {
+	h := newHarness(t, nil)
+	ws := h.workspace(`{"version": 2, "project": {"id": "adopt"}, "defaults": {"image": "img:1", "timeout_seconds": 10},
+ "checks": [{"name": "slow", "run": ["fake", "sleep=700", "contains=main.txt=ok"]}]}`, "ok")
+	s := h.session(ws, "a")
+	runs := func() int { h.f.mu.Lock(); defer h.f.mu.Unlock(); return h.f.runs["slow"] }
+	submit := func(in SubmitInput) *Request {
+		in.Session = s.ID
+		r, err := h.e.Submit(context.Background(), in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	r1 := submit(SubmitInput{})
+	h.eventually("first execution running", func() bool { return runs() == 1 })
+	r2 := submit(SubmitInput{Trigger: "manual"})
+	if r2.check("slow").AttemptID != r1.check("slow").AttemptID || r2.check("slow").Disposition != DispShared {
+		t.Fatalf("identical execution restarted: %s then %s (%s)", r1.check("slow").AttemptID, r2.check("slow").AttemptID, r2.check("slow").Disposition)
+	}
+	if w := h.waitAll(r2); w.Request.Result != ResultPassed || runs() != 1 {
+		t.Fatalf("adopted execution: %s after %d runs", w.Request.Result, runs())
+	}
+	if old, _ := h.e.Request(r1.ID); old.State != RequestSuperseded {
+		t.Fatalf("first request: %s", old.State)
+	}
+	// Changed content: the old execution no longer applies and is cancelled.
+	r3 := submit(SubmitInput{NoReuse: true})
+	h.eventually("third execution running", func() bool { return runs() == 2 })
+	os.WriteFile(filepath.Join(ws, "main.txt"), []byte("ok, changed"), 0o644)
+	r4 := submit(SubmitInput{})
+	if r4.check("slow").AttemptID == r3.check("slow").AttemptID {
+		t.Fatal("changed content joined the old execution")
+	}
+	if w := h.waitAll(r4); w.Request.Result != ResultPassed || runs() != 3 {
+		t.Fatalf("changed content: %s after %d runs", w.Request.Result, runs())
+	}
+	if old := h.done(r3); old.check("slow").Status != "superseded" {
+		t.Fatalf("old execution for changed content: %s", old.check("slow").Status)
+	}
+}

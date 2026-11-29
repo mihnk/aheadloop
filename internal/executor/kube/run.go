@@ -52,7 +52,7 @@ func (b *Backend) Run(ctx context.Context, s executor.Spec) executor.Result {
 		return errored(err.Error())
 	}
 	w := &workload{kind: "run", name: name, namespace: b.cfg.Namespace, assignment: s.Assignment, generation: s.Generation, image: s.Env.ImageRef,
-		command: c.Run, env: c.Env, workingDir: "/workspace", cpus: c.CPUs, memMB: c.MemoryMB, network: c.Network == "bridge",
+		command: c.Run, env: c.Env, workingDir: "/workspace", cpus: c.CPUs, memMB: c.MemoryMB, network: c.Network == "bridge", tmpMB: c.TmpMB,
 		readOnlyWS: s.ReadOnlyWorkspace, readOnlyFS: c.ReadOnlyRootFS, user: user, caches: c.Caches,
 		deadline: int64(c.TimeoutSeconds + b.cfg.ImagePullSeconds + 120)}
 	js := &jobState{name: name, namespace: w.namespace, assignment: s.Assignment, generation: s.Generation, kind: "run", cpus: c.CPUs, mem: c.MemoryMB,

@@ -28,11 +28,13 @@ import (
 	"github.com/mihnk/aheadloop/internal/events"
 	"github.com/mihnk/aheadloop/internal/evidence"
 	"github.com/mihnk/aheadloop/internal/executor"
+	"github.com/mihnk/aheadloop/internal/feedback"
 	"github.com/mihnk/aheadloop/internal/gate"
 	"github.com/mihnk/aheadloop/internal/remote"
 )
 
-// version is set at build time with -ldflags "-X main.version=...".
+// version is set at build time with -ldflags "-X main.version=..."
+// (version.go: the other build metadata).
 var version = "0.1.0-dev"
 
 // Exit codes (stable; documented in README).
@@ -236,7 +238,7 @@ func (c *cli) run(args []string) error {
 	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "version":
-		return c.print(map[string]string{"version": version}, func() { fmt.Fprintln(c.out, "aheadloop", version) })
+		return c.cmdVersion()
 	case "licenses", "license":
 		return c.cmdLicenses()
 	case "init":
@@ -940,6 +942,9 @@ func (c *cli) renderRequest(r *engine.Request, only []string) {
 			label = " [optional: does not fail the request]"
 		}
 		fmt.Fprintf(c.out, "\n--- %s %s (exit %d)%s: last output ---\n%s\n--- full log: aheadloop logs --request %s --check %s\n", cs.Check, cs.Status, cs.ExitCode, label, lastLines(cs.Tail, 25), r.ID, cs.Check)
+		if h := feedback.Hint(cs.Tail); h != "" {
+			fmt.Fprintf(c.out, "hint: %s\n", h)
+		}
 	}
 }
 

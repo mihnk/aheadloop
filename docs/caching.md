@@ -123,7 +123,33 @@ name them.
 - `key_files` (for example `go.sum`) select a different, cold instance when they change.
 - Configuration names only the container path. The daemon creates the host directory under its
   home and refuses anything that is not a real directory.
-- Downloading into a cache needs `network: bridge`; such a check is never reuse-eligible.
+- Downloading into a cache needs `network: bridge`; such a check is never reuse-eligible. To
+  reuse Go module downloads, use a verified module phase instead of a cache
+  ([artifacts.md](artifacts.md#verified-go-modules)).
+- Storage: on Linux a cache instance is a host directory bind-mounted into the container. On
+  Docker Desktop (macOS, Windows) bind mounts cross the VM's file sharing, which made a warm Go
+  build cache slower than no cache (measured: +250 ms per check on macOS, more under
+  concurrency). There each instance is a Docker named volume (`aheadloop-cache-<hash>`, labelled
+  `aheadloop.cache`) inside the VM, keyed by the same instance directory and removed with the
+  instance.
+  - An instance's size is its volume (measured with `docker system df`) plus whatever its host
+    directory holds (for example content written before volumes were used). When Docker cannot
+    report volume sizes, only the directories are counted until it can.
+  - `AHEADLOOP_CACHE_VOLUMES=1` or `=0` overrides the platform default for the daemon. Switching
+    it off leaves existing volumes in place (remove them with `cache prune --all-deps` before
+    switching).
+  - Remote workers and the Kubernetes executor never use volumes.
+  - Execution-scoped (and `--no-cache`) caches get a volume that is removed when the execution
+    ends; daemon recovery removes any a crash left.
+  - Aheadloop removes only volumes whose names it derives from its own instance directories, or
+    that carry its instance and scratch labels; other Docker volumes are never touched.
+  - Deleting a daemon home does not delete its volumes: run `aheadloop cache prune --all-deps`
+    first. `docker volume ls --filter label=aheadloop.cache` lists the cache volumes of every
+    home on the machine (`aheadloop.instance` names the home).
+  - A new volume is made writable for the check's user by a short `chown` container that runs
+    the check's image as root with only the `CHOWN` capability, no network and a read-only root
+    file system. Images without `chown` (distroless) cannot use caches there; the check ends
+    `error`.
 
 Bounds: `--cache-max-mb` (default 20 GiB) bounds all project caches; per-instance `max_mb`;
 instances unused for 14 days are removed. Pruning runs in the background after executions that

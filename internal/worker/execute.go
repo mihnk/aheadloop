@@ -217,7 +217,7 @@ func (j *job) run(ctx context.Context) (executor.Result, []protocol.Output, evid
 	} else {
 		res = w.ex.Run(ctx, spec)
 		if res.Outcome == evidence.Passed {
-			outs, err = j.publish(ctx, job.Check.Outputs, j.ws)
+			outs, err = j.publish(ctx, job.Check.Outputs, j.ws, artifact.PublishOptions{VerifiedModules: job.Check.Verify == config.VerifyGoModules})
 			if err != nil {
 				res.Outcome, res.Reason = evidence.Errored, err.Error()
 			}
@@ -395,7 +395,7 @@ func (j *job) build(ctx context.Context, spec executor.Spec) (executor.Result, [
 		return br.Result, nil
 	}
 	if b.Output == config.ImageOutputOCI {
-		outs, err := j.publish(ctx, []config.Output{{Name: "image", Path: "image.oci.tar", MaxMB: config.MaxOutputMB}}, outDir)
+		outs, err := j.publish(ctx, []config.Output{{Name: "image", Path: "image.oci.tar", MaxMB: config.MaxOutputMB}}, outDir, artifact.PublishOptions{})
 		if err != nil {
 			return errored("OCI output: " + err.Error())
 		}
@@ -406,7 +406,7 @@ func (j *job) build(ctx context.Context, spec executor.Spec) (executor.Result, [
 	if err := w.ex.SaveImage(ctx, bs.Tag, filepath.Join(outDir, "image.tar")); err != nil {
 		return errored("export image: " + err.Error())
 	}
-	outs, err := j.publish(ctx, []config.Output{{Name: "image", Path: "image.tar", MaxMB: config.MaxOutputMB}}, outDir)
+	outs, err := j.publish(ctx, []config.Output{{Name: "image", Path: "image.tar", MaxMB: config.MaxOutputMB}}, outDir, artifact.PublishOptions{})
 	if err != nil {
 		return errored("image archive: " + err.Error())
 	}
@@ -423,7 +423,7 @@ func (j *job) build(ctx context.Context, spec executor.Spec) (executor.Result, [
 
 // publish stores declared outputs locally (the publication rules:
 // containment, secrets, bounds) and uploads what the server is missing.
-func (j *job) publish(ctx context.Context, outs []config.Output, dir string) ([]protocol.Output, error) {
+func (j *job) publish(ctx context.Context, outs []config.Output, dir string, opt artifact.PublishOptions) ([]protocol.Output, error) {
 	// Leased from storing the outputs until they are uploaded: collection
 	// cannot remove an output object (it may be an older object with the
 	// same content) before the server has it.
@@ -431,7 +431,7 @@ func (j *job) publish(ctx context.Context, outs []config.Output, dir string) ([]
 	defer release()
 	var res []protocol.Output
 	for _, o := range outs {
-		p, err := artifact.Publish(j.w.objs, dir, o)
+		p, err := artifact.PublishWith(j.w.objs, dir, o, opt)
 		if err != nil {
 			return nil, fmt.Errorf("output %q: %v", o.Name, err)
 		}

@@ -1045,9 +1045,15 @@ func (e *Engine) submit(sessID string, info snapshot.Info, plans map[string]*pla
 			return nil, err
 		}
 	}
+	// Executions the superseded requests leave without consumers are
+	// cancelled only after this request is planned: one with the same
+	// identity (the same content, for example an explicit verify of what a
+	// change already submitted) is adopted and keeps running instead of
+	// being restarted.
+	var orphans []*Attempt
 	for _, old := range supersede {
 		old.SupersededBy = r.ID
-		e.endRequest(old, RequestSuperseded, "superseded by "+r.ID)
+		e.finishRequest(old, RequestSuperseded, "superseded by "+r.ID, &orphans)
 	}
 	e.requests[r.ID] = r
 	if in.IdempotencyKey != "" {
@@ -1068,6 +1074,13 @@ func (e *Engine) submit(sessID string, info snapshot.Info, plans map[string]*pla
 	}
 	for _, cs := range r.Checks {
 		e.advance(r, cs, plans[cs.Check].def)
+	}
+	cancelled := map[*Attempt]bool{}
+	for _, a := range orphans {
+		if len(a.Consumers) == 0 && !cancelled[a] {
+			cancelled[a] = true
+			e.cancelAttempt(a, "superseded by "+r.ID)
+		}
 	}
 	e.progress(r) // completes the request if nothing remains to run
 	e.persist(storage.Requests, r.ID, r)
@@ -1212,7 +1225,12 @@ func (e *Engine) waitedOn(r *Request) bool {
 // endRequest finishes a request early (cancel, supersede, interrupt): its
 // unfinished checks detach from their attempts, and attempts left without
 // consumers are cancelled.
-func (e *Engine) endRequest(r *Request, state, reason string) {
+func (e *Engine) endRequest(r *Request, state, reason string) { e.finishRequest(r, state, reason, nil) }
+
+// finishRequest is endRequest; with orphans set, attempts left without
+// consumers are collected for the caller to cancel instead (Submit, after the
+// superseding request had the chance to adopt them).
+func (e *Engine) finishRequest(r *Request, state, reason string, orphans *[]*Attempt) {
 	if r.State != RequestActive {
 		return
 	}
@@ -1231,9 +1249,12 @@ func (e *Engine) endRequest(r *Request, state, reason string) {
 		}
 		if a, ok := e.attempts[cs.AttemptID]; ok && cs.Status != CheckWaiting {
 			a.removeConsumer(r.ID)
-			if len(a.Consumers) == 0 {
+			if len(a.Consumers) == 0 && orphans == nil {
 				e.cancelAttempt(a, reason)
 			} else {
+				if len(a.Consumers) == 0 {
+					*orphans = append(*orphans, a)
+				}
 				e.persist(storage.Attempts, a.ID, a)
 			}
 		}
@@ -1245,6 +1266,45 @@ func (e *Engine) endRequest(r *Request, state, reason string) {
 	e.releaseWaits()
 	e.checkGates()
 	e.releaseWatches()
+}
+
+// failFast (policy concurrency.fail_fast): once a required check of the
+// request has failed, the request cannot pass, so its unfinished checks are
+// cancelled, except checks with complete_on_failure (diagnostics the policy
+// wants to finish). A cancelled check is never a pass; an execution another
+// request also consumes keeps running for it (only this request detaches).
+func (e *Engine) failFast(r *Request, cfg *config.Config) {
+	failed := ""
+	for _, cs := range r.Checks {
+		if cs.Required && cs.Terminal() && evidence.Outcome(cs.Status).IsFailure() {
+			failed = cs.Check
+			break
+		}
+	}
+	if failed == "" {
+		return
+	}
+	now := time.Now().UTC()
+	reason := "fail-fast: required check " + failed + " failed, so the request cannot pass"
+	for _, cs := range r.Checks {
+		if cs.Terminal() {
+			continue
+		}
+		if def, ok := cfg.Check(cs.Check); ok && def.CompleteOnFailure {
+			continue
+		}
+		if a, ok := e.attempts[cs.AttemptID]; ok && cs.Status != CheckWaiting {
+			a.removeConsumer(r.ID)
+			if len(a.Consumers) == 0 {
+				e.cancelAttempt(a, reason)
+			} else {
+				e.persist(storage.Attempts, a.ID, a)
+			}
+		}
+		cs.Status, cs.Reason, cs.FinishedAt = string(evidence.Cancelled), reason, now
+		e.emit(events.Event{Type: events.VerificationCancelled, Project: r.ProjectID, Session: r.SessionID, Request: r.ID, Attempt: cs.AttemptID,
+			Check: cs.Check, Snapshot: r.Snapshot, Data: map[string]any{"reason": reason, "fail_fast": true}})
+	}
 }
 
 func (e *Engine) cancelAttempt(a *Attempt, reason string) {
@@ -1708,7 +1768,7 @@ func (e *Engine) start(a *Attempt, blocked bool) {
 	}
 	work := filepath.Join(e.o.Home, "work", a.ID)
 	spec := executor.Spec{AttemptID: a.ID, Check: a.Check, Env: a.Environment, Workspace: filepath.Join(work, "workspace"), LogPath: a.LogPath, LogLimit: e.o.LogLimit, CacheDirs: map[string]string{},
-		ReadOnlyWorkspace: a.Check.Workspace == config.WorkspaceReadOnly}
+		ScratchCaches: map[string]bool{}, ReadOnlyWorkspace: a.Check.Workspace == config.WorkspaceReadOnly}
 	var project []CacheUse
 	for i, u := range a.Mounts {
 		switch {
@@ -1717,11 +1777,13 @@ func (e *Engine) start(a *Attempt, blocked bool) {
 			// be evicted, so this execution gets an empty cache (recorded).
 			a.Mounts[i].Degraded = "dependency caches are above --cache-max-mb and nothing idle can be removed: this execution used an empty cache"
 			spec.CacheDirs[u.Name] = filepath.Join(work, "caches", u.Name)
+			spec.ScratchCaches[u.Name] = true
 		case u.Scope == config.ScopeProject && u.Instance != "":
 			spec.CacheDirs[u.Name] = e.cacheDir(a.ProjectID, u)
 			project = append(project, u)
 		default:
 			spec.CacheDirs[u.Name] = filepath.Join(work, "caches", u.Name)
+			spec.ScratchCaches[u.Name] = true
 		}
 	}
 	e.lockCaches(a, +1)
@@ -1754,6 +1816,9 @@ func (e *Engine) start(a *Attempt, blocked bool) {
 type execResult struct {
 	res  executor.Result
 	outs []publishedOutput
+	// damaged: digests of consumed artifacts whose stored content failed
+	// verification; results that published them are no longer reused.
+	damaged []string
 	// remote execution
 	worker, assignment string
 	generation         int
@@ -1807,7 +1872,11 @@ func (e *Engine) execute(ctx context.Context, a *Attempt, work string, spec exec
 			dst = filepath.Join(dst, path.Base(c.Mount))
 		}
 		if err := artifact.Materialize(objs, kindOf(c.Kind), c.ManifestObject, c.Digest, dst); err != nil {
-			return fail(fmt.Errorf("artifact %s.%s: %w", c.Producer, c.Output, err))
+			xr := fail(fmt.Errorf("artifact %s.%s: %w", c.Producer, c.Output, err))
+			if errors.Is(err, artifact.ErrInvalid) {
+				xr.damaged = []string{c.Digest}
+			}
+			return xr
 		}
 		spec.Mounts = append(spec.Mounts, executor.Mount{Source: dst, Target: c.Mount})
 	}
@@ -1817,7 +1886,7 @@ func (e *Engine) execute(ctx context.Context, a *Attempt, work string, spec exec
 	}
 	var outs []publishedOutput
 	for _, o := range a.Check.Outputs {
-		p, err := e.publish(spec.Workspace, o)
+		p, err := e.publish(spec.Workspace, o, artifact.PublishOptions{VerifiedModules: a.Check.Verify == config.VerifyGoModules})
 		if err != nil {
 			res.Outcome, res.Reason = evidence.Errored, fmt.Sprintf("output %q: %v", o.Name, err)
 			return execResult{res: res}
@@ -1830,11 +1899,11 @@ func (e *Engine) execute(ctx context.Context, a *Attempt, work string, spec exec
 
 // publish stores one output; when the object store is full it collects
 // unreferenced content once and retries (outside the loop).
-func (e *Engine) publish(dir string, o config.Output) (artifact.Published, error) {
-	p, err := artifact.Publish(e.o.Snapshots.Objects(), dir, o)
+func (e *Engine) publish(dir string, o config.Output, opt artifact.PublishOptions) (artifact.Published, error) {
+	p, err := artifact.PublishWith(e.o.Snapshots.Objects(), dir, o, opt)
 	if errors.Is(err, cas.ErrCapacity) {
 		e.collectObjects()
-		p, err = artifact.Publish(e.o.Snapshots.Objects(), dir, o)
+		p, err = artifact.PublishWith(e.o.Snapshots.Objects(), dir, o, opt)
 	}
 	return p, err
 }
@@ -1854,7 +1923,7 @@ func (e *Engine) build(ctx context.Context, a *Attempt, work string, spec execut
 	out := publishedOutput{name: "image", kind: evidence.ArtifactImage, digest: br.ImageID, platform: br.Platform, image: bs.Tag,
 		builder: br.Builder, bases: br.BaseImages, identity: br.Identity, provenance: e.storeProvenance(br.Provenance)}
 	if b.Output == config.ImageOutputOCI {
-		p, err := e.publish(work, config.Output{Name: "image", Path: "image.oci.tar", MaxMB: config.MaxOutputMB})
+		p, err := e.publish(work, config.Output{Name: "image", Path: "image.oci.tar", MaxMB: config.MaxOutputMB}, artifact.PublishOptions{})
 		if err != nil {
 			br.Outcome, br.Reason = evidence.Errored, "OCI output: "+err.Error()
 			return execResult{res: br.Result}
@@ -1878,6 +1947,9 @@ func (e *Engine) onDone(a *Attempt, xr execResult) {
 		e.afterCommit(func(err error) { ack <- err })
 	}
 	res := xr.res
+	for _, d := range xr.damaged {
+		e.dropDamaged(a, d)
+	}
 	if !res.StartedAt.IsZero() && !res.FinishedAt.IsZero() {
 		e.m.execSeconds.With(string(res.Outcome)).Observe(res.FinishedAt.Sub(res.StartedAt).Seconds())
 	}
@@ -2013,6 +2085,9 @@ func (e *Engine) progress(r *Request) {
 				changed = true
 			}
 		}
+	}
+	if cfg != nil && cfg.Concurrency.FailFast {
+		e.failFast(r, cfg)
 	}
 	done := true
 	result := ResultPassed

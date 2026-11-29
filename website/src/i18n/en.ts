@@ -18,9 +18,9 @@
  */
 export const en = {
   meta: {
-    title: 'Aheadloop — verification that keeps up with coding agents',
+    title: 'Aheadloop — Continuous verification for coding agents',
     description:
-      'CI checks commits after the work is done. Aheadloop checks a coding agent’s work while it is happening: on every change, and once more on the exact code it hands over. Self-hosted, on your machine or on servers you run.',
+      'Continuous verification for coding agents. Verify code while agents work, coordinate execution across shared infrastructure, and carry trusted verification evidence into CI. Self-hosted, on your machine or on servers you run.',
   },
   nav: {
     label: 'Main',
@@ -40,7 +40,7 @@ export const en = {
     fig: 'Fig.',
   },
   footer: {
-    tagline: 'More verified software. Less waiting.',
+    tagline: 'Continuous verification for coding agents.',
     product: 'Product',
     project: 'Project',
     note: 'A mihnk project. Pre-release; source not public yet.',
@@ -48,16 +48,15 @@ export const en = {
 
   home: {
     eyebrow: 'Agentic verification infrastructure',
-    title:
-      'CI checks commits after the work. <span>Aheadloop checks the work while it happens.</span>',
-    lead: 'Coding agents change code faster than a pipeline can answer. Aheadloop runs your build, tests and linters on every change an agent makes, on your own machine or on workers you run, tells the agent what broke while it is still working, and checks the exact code once more before it says it is done.',
+    title: 'Continuous verification <span>for coding agents.</span>',
+    lead: 'Verify code while agents work, coordinate execution across shared infrastructure, and carry trusted verification evidence into CI. Aheadloop runs your build, tests and linters on every change an agent makes, on your own machine or on workers you run, tells the agent what broke while it is still working, and checks the exact code once more before it says it is done.',
     ctaStart: 'Get started',
     ctaEvidence: 'See the evidence',
     meta: 'Self-hosted · works with Claude Code, Codex and any CLI agent · pre-release',
 
     loopsTitle: 'Two loops',
     loopsCaption:
-      'The outer loop is classic: the agent finishes, pushes, and waits for CI to report on a commit. Aheadloop adds an inner loop around the agent itself, so most problems are caught and fixed before anything is pushed. Your CI stays.',
+      'The outer loop is classic: the agent finishes, pushes, and waits for CI to report on a commit. Aheadloop adds an inner loop around the agent itself, so problems can be caught and fixed before anything is pushed. Your CI stays.',
     classic: {
       title: 'Classic loop',
       sub: 'verification after the work',
@@ -163,7 +162,7 @@ export const en = {
     ],
     agentsLink: 'How the integration works',
 
-    closingTitle: 'Give your agents a faster loop.',
+    closingTitle: 'Verify while your agents work.',
     closingText: 'Five commands on a machine with Docker.',
   },
 
@@ -176,7 +175,7 @@ export const en = {
 
     sessionTitle: 'One session',
     sessionCaption:
-      'An example session. The agent never stops to wait for a pipeline; it waits once, briefly, for the final code.',
+      'An example session. The agent never stops to wait for a pipeline; it waits once, for the final code.',
     story: {
       agent: 'Agent',
       writing: 'writing code',

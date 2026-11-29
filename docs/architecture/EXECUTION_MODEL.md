@@ -59,7 +59,7 @@ The image ID is part of the identity and of the evidence.
 | User | the daemon's `uid:gid` (named in the profile), or the check's `user` (Docker accepts `0`/`root`; Kubernetes refuses it) |
 | Privileges | `--cap-drop ALL`, `--security-opt no-new-privileges:true` |
 | Processes | `--pids-limit` (1024 by default; worker `pids_limit`) |
-| Root filesystem | `--read-only` unless `read_only_rootfs: false`; `--tmpfs /tmp:rw,exec,nosuid,nodev,size=1024m` |
+| Root filesystem | `--read-only` unless `read_only_rootfs: false`; `--tmpfs /tmp:rw,exec,nosuid,nodev,size=<tmp_mb>m` (1024 by default) |
 | Network | `none` unless `network: bridge` |
 | CPU and memory | `--cpus`; `--memory` equal to `--memory-swap` (no swap) |
 | Mounts | the private workspace copy at `/workspace`; declared caches from directories the daemon created; consumed artifacts read-only. No Docker socket, no other host paths. Container paths use only letters, digits and `. _ @ + - /`; a mount field with `,`, `=`, `"` or a control character is refused (never escaped). |
@@ -69,7 +69,8 @@ The image ID is part of the identity and of the evidence.
 
 The `docker` CLI process itself receives only `PATH`, `HOME`, `DOCKER_*` and `XDG_RUNTIME_DIR`.
 
-These settings form the executor profile (`docker/v3;pids=<limit>;user=<uid>:<gid>`), which is
+These settings form the executor profile (`docker/v4;pids=<limit>;user=<uid>:<gid>`, plus
+`;caches=volume` where dependency caches are Docker named volumes), which is
 versioned and part of the identity. Changing the profile needs a profile version bump.
 
 ### Outcome mapping

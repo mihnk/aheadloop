@@ -172,6 +172,18 @@ func TestCorruptedOrMissingArtifactsFailClosed(t *testing.T) {
 	if g := h.gate(s, gate.Unknown); verdict(g, "test").Status == "passed" {
 		t.Fatal("gate accepted a check that consumed a corrupted artifact")
 	}
+	// The stored result that published the damaged artifact is discarded:
+	// build executes again, and its publication repairs the stored object.
+	if h.e.StoredResults("pipe") != 0 {
+		t.Fatalf("stored result of the damaged artifact kept: %d", h.e.StoredResults("pipe"))
+	}
+	r2b := h.submit(s, SubmitInput{})
+	if disp(r2b, "build") != DispExecuted || r2b.check("test").Status != "passed" || r2b.Result != ResultPassed {
+		t.Fatalf("after a damaged artifact: build=%s %+v", disp(r2b, "build"), r2b.Checks)
+	}
+	if b, _ := os.ReadFile(obj); string(b) != "okbin" {
+		t.Fatalf("damaged object not repaired: %q", b)
+	}
 	// The manifest object of the stored result goes missing: reuse of build
 	// is rejected and build executes again (the content is stored again).
 	a := h.e.Artifacts(ArtifactFilter{Project: "pipe", Check: "build"})[0]
@@ -493,4 +505,24 @@ func TestNetworkPreparationWithMutableExternalContent(t *testing.T) {
 		t.Fatalf("identical artifact: deps=%s build=%s", disp(r3, "deps"), disp(r3, "build"))
 	}
 	agree(t, h.gate(s, gate.Passed), ws)
+}
+
+// A build context written with a trailing slash ("app/") names the same
+// directory: the build sees its files (it saw an empty context before).
+func TestImageBuildContextWithTrailingSlash(t *testing.T) {
+	h := newHarness(t, nil)
+	ws := h.workspace(strings.Replace(imageConfig, `"context": "app"`, `"context": "app/"`, 1), "x")
+	writeFile(t, ws, "app/Dockerfile", "FROM base\n")
+	s := h.session(ws, "a")
+	r := h.submit(s, SubmitInput{})
+	if r.Result != ResultPassed || len(r.check("image").Outputs) != 1 {
+		t.Fatalf("build with context \"app/\": %+v", r.Checks)
+	}
+	h2 := newHarness(t, nil)
+	ws2 := h2.workspace(imageConfig, "x")
+	writeFile(t, ws2, "app/Dockerfile", "FROM base\n")
+	r2 := h2.submit(h2.session(ws2, "a"), SubmitInput{})
+	if r2.check("image").Inputs.SourceDigest != r.check("image").Inputs.SourceDigest {
+		t.Fatal("\"app/\" and \"app\" select different build contexts")
+	}
 }

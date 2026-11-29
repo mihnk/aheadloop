@@ -13,6 +13,8 @@ SHOTS=$(shots_dir ui-e2e) || exit 2
 
 cleanup() {
   [ -n "${UIPID:-}" ] && kill "$UIPID" 2>/dev/null || true
+  # Docker cache volumes outlive the home: remove them while the daemon runs.
+  "$BIN" --home "$H" cache prune --all-deps >/dev/null 2>&1 || true
   "$BIN" --home "$H" daemon stop >/dev/null 2>&1 || true
 }
 trap cleanup EXIT

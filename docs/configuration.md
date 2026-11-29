@@ -44,6 +44,7 @@ effect until `aheadloop policy approve`.
 | `project.name` | no | display name |
 | `defaults` | yes | values for every check that does not set them; `defaults.image` is required |
 | `concurrency.max_parallel` | no | concurrent executions of this project (0-256; 0 = no project limit) |
+| `concurrency.fail_fast` | no | `true`: when a required check fails, cancel the request's unfinished checks (below) |
 | `snapshot` | no | snapshot rules (below) |
 | `caches` | no | dependency cache declarations (below) |
 | `checks` | yes | 1 to 200 checks |
@@ -67,12 +68,15 @@ effect until `aheadloop policy approve`.
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `name` | (required) | `[a-z0-9][a-z0-9._:-]{0,63}`, unique |
-| `run` | (required, except `kind: image`) | argument list executed in `/workspace`; no shell unless you call one |
+| `run` | (required, except `kind: image` and `verify`) | argument list executed in `/workspace`; no shell unless you call one |
 | `image` | `defaults.image` | exclusive with `image_from` |
 | `env` | none | explicit environment; no host variable is forwarded. Values are part of the check definition. |
 | `depends_on` | none | checks that must pass first in the same request; a failed dependency skips dependants |
 | `required` | `true` | optional checks are reported but never fail a request or gate |
 | `timeout_seconds`, `cpus`, `memory_mb`, `network`, `user`, `read_only_rootfs`, `platform` | from `defaults` | per-check overrides |
+| `tmp_mb` | 1024 | size of the check's `/tmp` (a memory-backed tmpfs, 16 to `memory_mb`: it counts against the memory limit). On Kubernetes, the size of the Pod's `/tmp` volume. |
+| `complete_on_failure` | `false` | with `concurrency.fail_fast`: run this check to its end even after another required check failed (diagnostics the policy wants every time) |
+| `verify` | none | `go-modules`: a verified Go module download, `kind: dependencies` only ([artifacts.md](artifacts.md#verified-go-modules)) |
 | `caches` | none | names of declared caches to mount; `"name:ro"` mounts read-only |
 | `reuse` | `in_flight` | `none`, `in_flight` or `result` (below) |
 | `inputs` | the whole snapshot | declared source inputs (below) |
@@ -102,6 +106,26 @@ opt-in if the check:
   `PASSWD`, `CREDENTIAL`, `API_KEY`, `PRIVATE_KEY`, `ACCESS_KEY`, case-insensitive);
 - is an image build (`kind: image`).
 
+A verified Go module download (`"verify": "go-modules"`) is the one network-enabled check that
+may opt in; its command and environment are fixed
+([ADR-0009](architecture/decisions/0009-verified-go-module-reuse.md)).
+
+### Fail-fast
+
+With `"concurrency": {"fail_fast": true}`, the first failed required check ends the request's
+other unfinished checks:
+
+- a queued or running check whose execution no other request needs is cancelled (status
+  `cancelled`, reason `fail-fast: required check X failed, so the request cannot pass`);
+- an execution another request shares keeps running for that request; only this request stops
+  waiting for it;
+- checks with `"complete_on_failure": true` run to their end;
+- a cancelled check is never a pass: the request and its gate fail because of the failed check,
+  and the cancelled checks have no verdict.
+
+Fail-fast saves compute on requests that cannot pass. It is off by default, because the
+remaining failures are not reported in the same request.
+
 Eligibility is necessary, not sufficient. The opt-in is your declaration that the check depends
 only on its identified inputs (no clocks, randomness or undeclared external state). Aheadloop
 cannot prove that. See [caching.md](caching.md).
@@ -128,7 +152,7 @@ artifact at a relative (in-workspace) path.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `exclude` | none | extra exclusions: `name` or `*.log` match the last path component, `dir/` a directory at any depth, `a/b` an anchored path |
+| `exclude` | none | extra exclusions: `name` or `*.log` match the last path component, `dir/` a directory at any depth, `a/b` an anchored path. `**` is rejected with the equivalent pattern: `dir/` already matches at any depth and `*.ext` matches a file name anywhere |
 | `max_file_mb` | 50 | largest captured file |
 | `max_total_mb` | 1024 | total captured bytes |
 | `max_files` | 100000 | captured files |

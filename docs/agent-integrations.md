@@ -37,7 +37,7 @@ After installing:
   and each hook has been reviewed (`/hooks`). Any change to a hook definition needs another
   review. `aheadloop doctor` reads (never writes) the Codex configuration to report this.
 - **Generic:** any CLI agent that reads `AGENTS.md` follows the inserted instructions
-  (`verify --async`, `wait`, `feedback`, `gate`).
+  (`verify --async`, `verify`, `feedback`, `gate`).
 
 Installer guarantees (tested):
 
@@ -82,8 +82,35 @@ If the covering verification fails a required check, exactly one watcher reports
 - Claude Code: exit 2 with the feedback on stderr; `asyncRewake` wakes the agent.
 - Codex: `additionalContext`, delivered at the next safe point.
 
-Feedback that no longer applies to the workspace is not delivered. Passing results are reported
-at most once, as context.
+Feedback that no longer applies to the workspace is not delivered. A passing result is reported
+at most once, as context, and only when:
+
+- every required check passed (an errored, skipped or cancelled required check is not a pass);
+- the request still covers the workspace as it is now;
+- its policy revision is the one approved now.
+
+The message names the snapshot, the approved policy revision and the request. A pass of content
+the agent has changed since, or under a policy that was replaced, is never reported (no stale
+success).
+
+### Confirming success during a task
+
+Background success notices are best effort. Claude Code delivers the output of a background
+(async) hook that exits 0 at a later turn, if at all, and ends background hooks when a `claude -p`
+session ends. In real `claude -p` sessions the agents finished before a background pass reached
+them. Success is therefore never something an agent should wait for passively. The supported
+ways to learn it are:
+
+- **Ask synchronously:** `aheadloop verify --session <id>` blocks until the required checks
+  finish for exactly the current workspace content under the approved policy. Exit 0 means
+  passed. It shares verification already running for that content, so asking costs no second
+  run. The SessionStart context tells the agent this command.
+- **Finish:** the completion boundary (Stop) evaluates the gate for the exact current content and
+  reports `VERIFIED` or `NOT VERIFIED`, or blocks with the failures. This is the authoritative
+  answer.
+
+`aheadloop wait` waits for the session's latest request, which can predate the agent's last
+edit; it is not a confirmation of the current workspace.
 
 ### Completion boundary
 
@@ -160,7 +187,8 @@ an agent.
   example Codex `workspace-write`). The CLI reports that a sandbox may block it; hooks run outside
   the sandbox and are unaffected.
 - In `claude -p`, Claude Code ends async hooks when the session ends, so a background watcher may
-  never report; the Stop boundary still evaluates the gate.
+  never report; the Stop boundary still evaluates the gate. A background pass is not reliably
+  delivered by any provider (see "Confirming success during a task").
 - The Stop boundary holds a turn for at most `--stop-timeout`. If verification is slower than the
   agent, use `--stop-mode report` or a shorter timeout.
 - Hooks run with the user's permissions. Replacing the installed binary replaces the hook.

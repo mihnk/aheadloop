@@ -338,7 +338,7 @@ func (h *hook) sessionStart() (int, error) {
 		ctx = fmt.Sprintf("Aheadloop verification is active for this workspace (session %s, project %s, policy %s). "+
 			"After file changes settle, Aheadloop verifies the workspace in the background and reports required-check failures. "+
 			"When you finish, the required checks are evaluated for the exact current workspace content; a failure is reported back with file locations and log excerpts. "+
-			"Optional checks never fail the gate. Commands: `%[4]s feedback --session %[1]s` (latest result), `%[4]s wait --session %[1]s` (block until the latest verification finishes). "+
+			"Optional checks never fail the gate. To confirm that the workspace as it is now passes, run `%[4]s verify --session %[1]s` (blocks; exit 0 means every required check passed for exactly the current content under the approved policy, and it shares verification already running for that content). `%[4]s feedback --session %[1]s` explains the latest result; `%[4]s wait` only waits for the latest request, which can predate your last edit. "+
 			"Changes to aheadloop.json take effect only after the developer approves them.",
 			s.ID, s.ProjectID, res.PolicyRevision, cliName())
 	}
@@ -397,9 +397,21 @@ func (h *hook) postToolUse() (int, error) {
 		return 0, err
 	}
 	if w.Status == engine.WatchPassed && w.Request != nil {
-		// A short positive signal through the same channel; delivery for
-		// exit-0 async output depends on the provider (see AGENT_INTEGRATION.md).
-		text := fmt.Sprintf("Aheadloop background verification: required checks passed for snapshot %s (request %s). The completion gate is re-evaluated for the exact workspace when you finish.", short(w.Request.Snapshot), w.Request.ID)
+		// A short positive signal through the same channel, only for the
+		// workspace as it is now: a pass of a snapshot the agent has since
+		// changed is never announced (stale success). Delivery for exit-0
+		// async output depends on the provider (see AGENT_INTEGRATION.md).
+		fb, err := h.feedback(w.Request.ID)
+		if err != nil || fb.AppliesToCurrent == nil || !*fb.AppliesToCurrent {
+			return 0, nil
+		}
+		// ...and only under the policy approved now: a pass under a revision
+		// that has since been replaced or withdrawn is never announced.
+		if cur, err := h.attach(); err != nil || !cur.PolicyApproved || cur.PolicyRevision != w.Request.PolicyRevision {
+			return 0, nil
+		}
+		text := fmt.Sprintf("Aheadloop background verification: required checks passed for the current workspace (snapshot %s, policy %s, request %s). The completion gate is re-evaluated for the exact workspace when you finish.",
+			short(w.Request.Snapshot), w.Request.PolicyRevision, w.Request.ID)
 		h.emit(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PostToolUse", "additionalContext": text}})
 		return 0, nil
 	}
@@ -463,7 +475,7 @@ func boundaryMessage(b *engine.BoundaryResult) string {
 	snap := short(b.Gate.Snapshot)
 	switch b.Gate.State {
 	case gate.Passed:
-		return fmt.Sprintf("Aheadloop: VERIFIED. Required checks passed for the current workspace (snapshot %s).", snap)
+		return fmt.Sprintf("Aheadloop: VERIFIED. Required checks passed for the current workspace (snapshot %s, approved policy %s).", snap, b.Gate.PolicyRevision)
 	case gate.Failed:
 		return fmt.Sprintf("Aheadloop: NOT VERIFIED. Required gate FAILED for the current workspace (%s). Details: aheadloop feedback --session %s", b.Why, b.Gate.Session)
 	case gate.Pending:

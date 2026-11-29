@@ -238,6 +238,7 @@ type fakeClient struct {
 	boundary    engine.BoundaryResult
 	watch       engine.WatchResult
 	attach      engine.AttachResult
+	stale       bool // feedback: the request no longer applies to the workspace
 }
 
 func (f *fakeClient) Do(ctx context.Context, method, path string, in, out any) error {
@@ -256,7 +257,7 @@ func (f *fakeClient) Do(ctx context.Context, method, path string, in, out any) e
 	case "/v1/integrations/boundary":
 		v = f.boundary
 	case "/v1/feedback":
-		yes := true
+		yes := !f.stale
 		v = feedback.Feedback{Schema: feedback.Schema, Result: "failed", Request: "req_1", AppliesToCurrent: &yes,
 			FailedRequired: []feedback.Check{{Check: "test", Required: true, Status: "failed", Class: "test_failure"}}, NextAction: feedback.ActionFix}
 	default:
@@ -381,5 +382,33 @@ func TestHookSessionStartWritesClaudeEnv(t *testing.T) {
 	_, out, _ = run(t, Codex, EvSessionStart, c, p, nil)
 	if !strings.Contains(out, "no approved") || !strings.Contains(out, "systemMessage") {
 		t.Fatalf("no policy: %q", out)
+	}
+}
+
+// A background pass is announced only for the workspace as it is now, with
+// its snapshot and approved policy; a pass of a snapshot the agent has since
+// changed is never shown (stale success).
+func TestHookAnnouncesOnlyCurrentSuccess(t *testing.T) {
+	root := project(t)
+	c := &fakeClient{attach: engine.AttachResult{Session: &engine.Session{ID: "sess_x"}, PolicyApproved: true, PolicyRevision: "pol_ok"},
+		watch: engine.WatchResult{Status: engine.WatchPassed, Request: &engine.Request{ID: "req_2", Snapshot: "abcdef0123456789", PolicyRevision: "pol_ok"}}}
+	p := `{"session_id":"s1","cwd":"` + root + `","hook_event_name":"PostToolUse","tool_name":"Edit","tool_use_id":"t1"}`
+	code, out, _ := run(t, ClaudeCode, EvPostToolUse, c, p, func(o *HookOptions) { o.Watch = true })
+	if code != 0 || !strings.Contains(out, "passed for the current workspace") || !strings.Contains(out, "pol_ok") || !strings.Contains(out, "abcdef012345") {
+		t.Fatalf("current pass: %d %q", code, out)
+	}
+	// A pass under a policy revision that is no longer the approved one is
+	// not announced, nor one when no policy is approved any more.
+	for _, a := range []engine.AttachResult{{PolicyApproved: true, PolicyRevision: "pol_new"}, {PolicyApproved: false}} {
+		a.Session = c.attach.Session
+		c2 := *c
+		c2.attach = a
+		if code, out, stderr := run(t, ClaudeCode, EvPostToolUse, &c2, p, func(o *HookOptions) { o.Watch = true }); code != 0 || out != "" || stderr != "" {
+			t.Fatalf("pass under a replaced policy announced: %d %q %q", code, out, stderr)
+		}
+	}
+	c.stale = true
+	if code, out, stderr := run(t, ClaudeCode, EvPostToolUse, c, p, func(o *HookOptions) { o.Watch = true }); code != 0 || out != "" || stderr != "" {
+		t.Fatalf("stale pass announced: %d %q %q", code, out, stderr)
 	}
 }

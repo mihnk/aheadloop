@@ -26,16 +26,20 @@ the tested cluster is not claimed.
   `server.persistence.accessMode=ReadWriteOnce` (the server's state lock still enforces one
   writer).
 - The Aheadloop image in a registry the nodes can pull from, referenced **by digest**. No image is
-  published by this project; build it from the repository's `Dockerfile`:
+  published by this project yet. Build it with the release script and push it to your own
+  registry ([releasing.md](releasing.md)); the push is by digest and fails unless the pushed
+  index is the one built:
 
   ```bash
-  docker buildx build --platform linux/amd64,linux/arm64 -t REGISTRY/aheadloop:0.1.0-dev \
-    --build-arg VERSION=0.1.0-dev --build-arg REVISION=$(git rev-parse HEAD) --push .
+  scripts/release-image.sh --version 0.1.0-alpha.1 --out dist-image --push REGISTRY/aheadloop
+  docker buildx imagetools create -t REGISTRY/aheadloop:0.1.0-alpha.1 REGISTRY/aheadloop@sha256:INDEX
   ```
 
-  Only the `linux/arm64` image has run on a cluster; the `linux/amd64` stage builds but has not
-  run on an amd64 node. For a local kind cluster, `scripts/demo-k8s-install.sh` builds the image,
-  loads it into the nodes and records its digest without a registry.
+  Only the `linux/arm64` image has run on a cluster. The `linux/amd64` image has run only under
+  emulation on an arm64 machine (version, notices and the server's health endpoints), never on
+  an amd64 node. For a local kind cluster, `scripts/demo-k8s-install.sh` builds the image (or uses
+  `AL_IMAGE`, for example a release candidate), loads it into the nodes and records its digest
+  without a registry.
 - Check images referenced by digest (`golang:1.27-alpine@sha256:...`). The executor refuses tags.
 
 ## Credentials
@@ -77,7 +81,7 @@ kubectl -n aheadloop create secret generic aheadloop-pki --from-file=... --dry-r
 
 ```yaml
 # values.yaml (example)
-image: {repository: REGISTRY/aheadloop, tag: 0.1.0-dev, digest: "sha256:..."}
+image: {repository: REGISTRY/aheadloop, tag: 0.1.0-alpha.1, digest: "sha256:..."}
 server:
   pkiSecret: aheadloop-pki
   persistence: {storageClass: "", size: 50Gi}
@@ -137,6 +141,15 @@ AHEADLOOP_HOME=./alice aheadloop remote status
 To reach the server from elsewhere (developers, CI runners), add your own internal Service or
 ingress with TLS passthrough (the server terminates mutual TLS itself) and allow it in
 `server.networkPolicy.clients`.
+
+## Versions
+
+The chart version and its `appVersion` are the Aheadloop version (`0.1.0-alpha.1`); a chart
+deploys the image of the same version, pinned by `image.digest`. `aheadloop version` in the
+server or executor Pod (and the `Aheadloop-Server` response header) reports the running version
+and whether it is a release or a development build. Workers and clients negotiate the protocol
+(`aheadloop.worker/v1`, `aheadloop.client/v1`); `aheadloop remote status` shows both sides.
+Alpha releases make no compatibility promise for values, state or protocols between versions.
 
 ## Upgrade and rollback
 
@@ -309,8 +322,9 @@ The demo and test scripts approve synthetic projects on throwaway servers only.
   such checks run on Docker workers.
 - Persistent dependency caches: every execution gets empty cache directories.
 - More than one server replica, and horizontal autoscaling of executors.
-- Node container-runtime versions are not part of the identity; nodes of one cluster are assumed
-  equivalent.
+- Node container-runtime versions are not part of the identity. Results are therefore reused
+  only when the operator declares the execution nodes equivalent
+  (`executor.execution.equivalentNodes`, default `false`).
 
 ## Troubleshooting
 

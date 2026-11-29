@@ -112,6 +112,28 @@ func (e *Engine) dropResult(ent *ResultEntry) {
 	e.persistDelete(storage.Results, ent.ID)
 }
 
+// dropDamaged discards the stored results that published an artifact whose
+// content failed verification when a consumer materialized it (loop): the
+// next request executes the producer again, and its publication stores the
+// damaged objects anew (artifact.PublishWith). Until then consumers fail
+// with an error, never with the damaged content.
+func (e *Engine) dropDamaged(a *Attempt, digest string) {
+	for _, ent := range e.results {
+		ev := e.evidence[ent.Evidence]
+		if ev == nil || ev.ProjectID != a.ProjectID {
+			continue
+		}
+		for _, o := range ev.Outputs {
+			if o.Digest == digest {
+				e.dropResult(ent)
+				e.emit(events.Event{Type: events.CacheRejected, Project: a.ProjectID, Check: ent.Check,
+					Data: map[string]any{"entry": ent.ID, "evidence": ent.Evidence, "reason": "artifact " + o.Name + " content failed verification when consumed by " + a.Check.Name}})
+				break
+			}
+		}
+	}
+}
+
 // flushResults persists hit statistics of entries used since the last
 // flush (loop).
 func (e *Engine) flushResults() {

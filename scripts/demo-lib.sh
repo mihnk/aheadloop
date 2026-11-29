@@ -16,7 +16,8 @@ demo_setup() { # demo_setup NAME -> sets TMP, H; starts the daemon
   trap demo_cleanup EXIT
 }
 
-demo_cleanup() {
+demo_cleanup() { # dependency caches are Docker volumes on Docker Desktop: remove them with the demo
+  "$BIN" --home "$H" cache prune --all-deps >/dev/null 2>&1 || true
   "$BIN" --home "$H" daemon stop >/dev/null 2>&1 || true
 }
 
@@ -105,6 +106,7 @@ oracle() {
     "$BIN" --home "$oh" --json verify --no-cache >/dev/null 2>&1 || true)
   local g
   g=$(cd "$ows" && "$BIN" --home "$oh" --json gate | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')
+  "$BIN" --home "$oh" cache prune --all-deps >/dev/null 2>&1 || true
   "$BIN" --home "$oh" daemon stop >/dev/null 2>&1 || true
   echo "$g"
 }

@@ -191,9 +191,13 @@ func TestArgsRefusesMountOptionInjection(t *testing.T) {
 // of the execution profile: it changes file ownership and permission checks.
 func TestRunProfileNamesTheDefaultUser(t *testing.T) {
 	e := &Executor{}
-	want := fmt.Sprintf("docker/v3;pids=1024;user=%d:%d", os.Getuid(), os.Getgid())
-	if got := e.RunProfile(); got != want || Profile != "docker/v3" {
+	want := fmt.Sprintf("docker/v4;pids=1024;user=%d:%d", os.Getuid(), os.Getgid())
+	if got := e.RunProfile(); got != want || Profile != "docker/v4" {
 		t.Fatalf("profile %q, want %q", got, want)
+	}
+	e.CacheVolumes = true
+	if got := e.RunProfile(); got != want+";caches=volume" {
+		t.Fatalf("volume caches: profile %q", got)
 	}
 }
 
@@ -261,5 +265,146 @@ func TestBuildRefusesFrontendSelection(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(calls); len(b) != 0 {
 		t.Fatalf("docker was invoked:\n%s", b)
+	}
+}
+
+// In cache-volume mode a cache is a Docker volume (never the host
+// directory), named deterministically from its bookkeeping directory.
+func TestCacheVolumesMountVolumes(t *testing.T) {
+	e := &Executor{Instance: "t", CacheVolumes: true}
+	s := executor.Spec{AttemptID: "att_1", Workspace: "/tmp/ws", CacheDirs: map[string]string{"c": "/home/al/caches/v2/p/c/i1"},
+		Env:   evidence.Environment{ImageID: "sha256:x"},
+		Check: config.Resolved{Name: "x", Run: []string{"true"}, Network: "none", CPUs: 1, MemoryMB: 64, Caches: []config.CacheMount{{Name: "c", Path: "/cache", ReadOnly: true}}}}
+	args, err := e.Args(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(args, " ")
+	want := "type=volume,src=" + CacheVolume("/home/al/caches/v2/p/c/i1") + ",dst=/cache,readonly"
+	if !strings.Contains(joined, want) || strings.Contains(joined, "src=/home/al/caches") {
+		t.Fatalf("args: %s", joined)
+	}
+	if CacheVolume("/a/b") != CacheVolume("/a/b/") || CacheVolume("/a/b") == CacheVolume("/a/c") {
+		t.Fatal("volume names")
+	}
+	for in, want := range map[string]int64{"0B": 0, "12B": 12, "1.5kB": 1500, "110MB": 110e6, "2.1GB": 2.1e9, "junk": 0} {
+		if got := parseSize(in); got != want {
+			t.Fatalf("parseSize(%q) = %d", in, got)
+		}
+	}
+}
+
+// A cache volume keeps its content across executions (the check runs as a
+// non-root user), reports its size, and is removed with its directory.
+func TestCacheVolumePersistsAndIsRemoved(t *testing.T) {
+	e, env := setup(t)
+	e.CacheVolumes = true
+	dir := filepath.Join(t.TempDir(), "cache-instance")
+	os.MkdirAll(dir, 0o700)
+	t.Cleanup(func() { e.RemoveCache(dir) })
+	write := spec(t, env, "sh", "-c", "head -c 200000 /dev/zero > /cache/blob && id -u")
+	write.CacheDirs = map[string]string{"c": dir}
+	write.Check.Caches = []config.CacheMount{{Name: "c", Path: "/cache"}}
+	if r := e.Run(context.Background(), write); r.Outcome != evidence.Passed {
+		t.Fatalf("write: %+v", r)
+	}
+	read := spec(t, env, "sh", "-c", "test -s /cache/blob")
+	read.CacheDirs, read.Check.Caches = write.CacheDirs, write.Check.Caches
+	if r := e.Run(context.Background(), read); r.Outcome != evidence.Passed {
+		t.Fatalf("read: %+v", r)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Fatalf("the host directory holds data: %v", entries)
+	}
+	if sizes, ok := e.CacheSizes(context.Background(), []string{dir}); !ok || sizes[dir] < 200000 {
+		t.Fatalf("sizes: %v %v", sizes, ok)
+	}
+	if err := e.RemoveCache(dir); err != nil {
+		t.Fatal(err)
+	}
+	if out, _, _ := e.cmd(context.Background(), "volume", "ls", "-q", "--filter", "name="+CacheVolume(dir)); strings.TrimSpace(out) != "" {
+		t.Fatal("volume not removed")
+	}
+}
+
+// A check that runs in a built image (image_from) prepares its cache volume
+// with that image: its content identity is a manifest digest, not a local
+// image ID.
+func TestCacheVolumeForABuiltImage(t *testing.T) {
+	e, env := setup(t)
+	e.CacheVolumes = true
+	ref := "aheadloop.local/test/" + strings.ToLower(e.Instance) + ":1"
+	if _, se, err := e.cmd(context.Background(), "tag", env.ImageID, ref); err != nil {
+		t.Fatal(se)
+	}
+	t.Cleanup(func() { e.cmd(context.Background(), "rmi", ref) })
+	dir := filepath.Join(t.TempDir(), "cache-instance")
+	os.MkdirAll(dir, 0o700)
+	t.Cleanup(func() { e.RemoveCache(dir) })
+	s := spec(t, env, "sh", "-c", "touch /cache/ok")
+	s.RunImage = ref
+	s.Env.ImageID = "sha256:" + strings.Repeat("0", 64) // a manifest digest, absent locally
+	s.CacheDirs = map[string]string{"c": dir}
+	s.Check.Caches = []config.CacheMount{{Name: "c", Path: "/cache"}}
+	if r := e.Run(context.Background(), s); r.Outcome != evidence.Passed {
+		t.Fatalf("image_from with a cache volume: %+v", r)
+	}
+}
+
+// Executions that share a cache start together: the volume is prepared once
+// and no preparation container is left behind.
+func TestConcurrentExecutionsPrepareACacheVolumeOnce(t *testing.T) {
+	e, env := setup(t)
+	e.CacheVolumes = true
+	dir := filepath.Join(t.TempDir(), "cache-instance")
+	os.MkdirAll(dir, 0o700)
+	t.Cleanup(func() { e.RemoveCache(dir) })
+	res := make(chan evidence.Outcome, 3)
+	for i := 0; i < 3; i++ {
+		go func(i int) {
+			s := spec(t, env, "sh", "-c", fmt.Sprintf("touch /cache/f%d", i))
+			s.CacheDirs = map[string]string{"c": dir}
+			s.Check.Caches = []config.CacheMount{{Name: "c", Path: "/cache"}}
+			res <- e.Run(context.Background(), s).Outcome
+		}(i)
+	}
+	for i := 0; i < 3; i++ {
+		if o := <-res; o != evidence.Passed {
+			t.Fatalf("execution %d: %s", i, o)
+		}
+	}
+	if out, _, _ := e.cmd(context.Background(), "ps", "--all", "--quiet", "--filter", "name=aheadloop-cacheprep-"); strings.TrimSpace(out) != "" {
+		t.Fatalf("preparation containers left: %s", out)
+	}
+}
+
+// A cache that lives only for one execution (execution scope, --no-cache)
+// does not leave its volume behind; one a crash left behind is removed by
+// the recovery sweep.
+func TestScratchCacheVolumesAreRemoved(t *testing.T) {
+	e, env := setup(t)
+	e.CacheVolumes = true
+	dir := filepath.Join(t.TempDir(), "work", "att_x", "caches", "c")
+	os.MkdirAll(dir, 0o700)
+	s := spec(t, env, "sh", "-c", "touch /cache/f")
+	s.CacheDirs = map[string]string{"c": dir}
+	s.ScratchCaches = map[string]bool{"c": true}
+	s.Check.Caches = []config.CacheMount{{Name: "c", Path: "/cache"}}
+	if r := e.Run(context.Background(), s); r.Outcome != evidence.Passed {
+		t.Fatalf("run: %+v", r)
+	}
+	if out, _, _ := e.cmd(context.Background(), "volume", "ls", "--quiet", "--filter", "name="+CacheVolume(dir)); strings.TrimSpace(out) != "" {
+		t.Fatal("scratch cache volume left after the execution")
+	}
+	left := "aheadloop-cache-scratch-" + strings.ToLower(e.Instance)
+	if _, se, err := e.cmd(context.Background(), "volume", "create", "--label", "aheadloop.instance="+e.Instance, "--label", "aheadloop.scratch=true", left); err != nil {
+		t.Fatal(se)
+	}
+	if _, err := e.Cleanup(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if out, _, _ := e.cmd(context.Background(), "volume", "ls", "--quiet", "--filter", "name="+left); strings.TrimSpace(out) != "" {
+		e.cmd(context.Background(), "volume", "rm", left)
+		t.Fatal("recovery left a scratch cache volume")
 	}
 }

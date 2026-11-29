@@ -32,6 +32,26 @@ jobs:
       - name: Unit and race tests (no Docker)
         run: go test -race -short -count=1 ./...
 
+  # Every release target compiles (CGO off, as release builds). Running
+  # them is the release workflow's and the maintainers' job.
+  cross:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        target: [linux/amd64, linux/arm64, darwin/arm64, darwin/amd64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Cross-compile
+        env:
+          TARGET: ${{ matrix.target }}
+        run: CGO_ENABLED=0 GOOS="${TARGET%/*}" GOARCH="${TARGET#*/}" go build -trimpath -o /dev/null ./cmd/aheadloop
+
   docker-e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -90,9 +110,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the container image (not pushed)
-        run: docker build --build-arg VERSION=ci --build-arg REVISION="$GITHUB_SHA" -t aheadloop:ci .
+        run: docker build --build-arg VERSION=0.0.0-ci --build-arg REVISION="$GITHUB_SHA" -t aheadloop:ci .
       - name: Smoke test
-        run: docker run --rm aheadloop:ci version
+        run: docker run --rm aheadloop:ci version | grep -q "commit     $GITHUB_SHA"
       - name: Third-party notices in the binary and in /licenses
         run: |
           set -euo pipefail

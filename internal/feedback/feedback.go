@@ -95,6 +95,7 @@ type Check struct {
 	Excerpt     string     `json:"excerpt,omitempty"`
 	Redactions  int        `json:"redactions,omitempty"`
 	LogsCommand string     `json:"logs_command,omitempty"`
+	Hint        string     `json:"hint,omitempty"`
 }
 
 // Gate summarises the gate for the current workspace.
@@ -170,7 +171,7 @@ func Build(in Input, lim Limits) Feedback {
 			continue
 		}
 		ch := Check{Check: c.Name, Required: c.Required, Status: c.Status, ExitCode: c.ExitCode, Reason: clip(sanitize(c.Reason), 300),
-			Class: Classify(c.Name, c.Status, c.Tail)}
+			Class: Classify(c.Name, c.Status, c.Tail), Hint: Hint(c.Tail)}
 		if in.Request != "" {
 			ch.LogsCommand = fmt.Sprintf("aheadloop logs --request %s --check %s", in.Request, c.Name)
 		}
@@ -373,7 +374,35 @@ var (
 	compileRE = regexp.MustCompile(`undefined: |cannot use |syntax error|declared and not used|imported and not used|cannot find package|error TS\d+|: error: |missing return|too many arguments|not enough arguments|no required module`)
 	fmtNameRE = regexp.MustCompile(`(?i)(^|[-_.:])(fmt|format|gofmt|prettier)($|[-_.:])`)
 	lintRE    = regexp.MustCompile(`(?i)(^|[-_.:])(lint|vet|staticcheck|eslint|clippy)($|[-_.:])`)
+	// offlineRE: a check without network that needed it (dependencies it
+	// cannot download).
+	offlineRE = regexp.MustCompile(`module lookup disabled by GOPROXY=off|could not create module cache|missing go\.sum entry|dial tcp: lookup |Temporary failure in name resolution|Temporary failure resolving|Could not resolve host|getaddrinfo (ENOTFOUND|EAI_AGAIN)|npm (ERR!|error) code E(NOTFOUND|AI_AGAIN)`)
 )
+
+// noSpaceRE matches a full file system; in a check that is almost always
+// /tmp, a tmpfs of tmp_mb.
+var noSpaceRE = regexp.MustCompile(`no space left on device`)
+
+// Hint is the actionable hint for a failure's output, or "": a download
+// without network, or a full /tmp.
+func Hint(out string) string {
+	if h := OfflineHint(out); h != "" {
+		return h
+	}
+	if noSpaceRE.MatchString(out) {
+		return `a file system in the container is full; /tmp is a memory-backed tmpfs of "tmp_mb" (default 1024 MiB, at most memory_mb): raise tmp_mb (and memory_mb) for this check, or point the tool's temporary directory at an execution-scoped cache`
+	}
+	return ""
+}
+
+// OfflineHint explains a failure of a network-less check that needed to
+// download dependencies ("" when the output does not look like one).
+func OfflineHint(out string) string {
+	if !offlineRE.MatchString(out) {
+		return ""
+	}
+	return `the check runs without network ("network": "none") and needed to download dependencies: prepare them in a kind "dependencies" phase and mount its artifact (Go: "verify": "go-modules", which aheadloop init generates for modules with requirements; see docs/artifacts.md); an image build whose RUN steps download packages needs "network": "bridge" on its check`
+}
 
 // Classify returns a coarse failure class. It is a heuristic over the check
 // name and output; agents should read the excerpt for details.
@@ -389,6 +418,8 @@ func Classify(name, status, out string) string {
 		return "not_completed"
 	}
 	switch {
+	case offlineRE.MatchString(out):
+		return "offline_dependency"
 	case fmtNameRE.MatchString(name):
 		return "format"
 	case compileRE.MatchString(out):
@@ -530,6 +561,9 @@ func writeCheck(b *strings.Builder, c Check, excerpt int) {
 		for _, l := range strings.Split(e, "\n") {
 			b.WriteString("  | " + l + "\n")
 		}
+	}
+	if c.Hint != "" {
+		fmt.Fprintf(b, "  hint: %s\n", c.Hint)
 	}
 	if c.LogsCommand != "" {
 		fmt.Fprintf(b, "  full log: %s\n", c.LogsCommand)

@@ -46,7 +46,8 @@ type Environment struct {
 // IdentitySchema is the current verification identity schema. Identities
 // of earlier schemas never equal a current identity, so their
 // evidence never satisfies a current gate.
-const IdentitySchema = "aheadloop/identity/v2"
+// v3: the resolved check may carry tmp_mb, complete_on_failure and verify.
+const IdentitySchema = "aheadloop/identity/v3"
 
 // Source input kinds.
 const (

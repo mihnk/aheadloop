@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -702,5 +703,50 @@ func TestObservedGateIsLabelled(t *testing.T) {
 	full, _ := h.e.Gate(context.Background(), GateInput{Session: s.ID})
 	if g3.State == gate.Passed || full.State == gate.Passed || g3.Snapshot != full.Snapshot {
 		t.Fatalf("observation missed a change: %s %s", g3.State, full.State)
+	}
+}
+
+// volumeFake keeps cache content outside the directories, as the Docker
+// executor's cache volumes do.
+type volumeFake struct {
+	*fake
+	vmu     sync.Mutex
+	sizes   map[string]int64
+	removed []string
+}
+
+func (v *volumeFake) CacheSizes(ctx context.Context, dirs []string) (map[string]int64, bool) {
+	return v.sizes, true
+}
+
+func (v *volumeFake) RemoveCache(dir string) error {
+	v.vmu.Lock()
+	defer v.vmu.Unlock()
+	v.removed = append(v.removed, dir)
+	return nil
+}
+
+// Cache sizes count both the volume and the directory's own content (for
+// example written before volumes were used), so neither escapes the size
+// bound; a volume whose directory is gone is still removed.
+func TestCacheVolumeSizesAddToDirectoryContent(t *testing.T) {
+	var vf *volumeFake
+	h := newHarness(t, func(o *Options) {
+		vf = &volumeFake{fake: o.Executor.(*fake), sizes: map[string]int64{}}
+		o.Executor = vf
+	})
+	dir := filepath.Join(h.home, "caches", cacheLayout, "p", "gocache", "inst1")
+	writeFile(t, dir, "old/blob", strings.Repeat("x", 1000))
+	vf.sizes[dir] = 5000
+	list := h.e.scanCaches(context.Background(), nil)
+	if len(list) != 1 || list[0].Bytes != 6000 {
+		t.Fatalf("cache size: %+v", list)
+	}
+	gone := filepath.Join(h.home, "caches", cacheLayout, "p", "gocache", "inst2")
+	if err := h.e.removeCacheDir(gone); err != nil {
+		t.Fatal(err)
+	}
+	if len(vf.removed) != 1 || vf.removed[0] != gone {
+		t.Fatalf("volume of a missing directory not removed: %v", vf.removed)
 	}
 }

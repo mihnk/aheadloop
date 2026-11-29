@@ -11,7 +11,9 @@ one local daemon, checks executed in Docker.
 - git (recommended). In a git work tree, snapshots follow `.gitignore`.
 - To build the embedded web console: Node.js 22 and pnpm (enabled with `corepack enable`).
 
-There are no published releases or packages. Build from source.
+There are no published releases or packages yet. Build from source, or build the release
+archives yourself ([releasing.md](releasing.md)); each archive's `INSTALL.md` covers checksum
+verification, installation without root, upgrade and uninstall.
 
 ## Build
 
@@ -24,7 +26,8 @@ make install      # optional: copies bin/aheadloop to ~/.local/bin (PREFIX=... t
 ```
 
 Agent hooks call the binary by its absolute path. Install it somewhere stable before you
-install an agent integration.
+install an agent integration. `aheadloop version` reports the version, the build kind (release
+or development) and the source commit.
 
 ## First verification
 
@@ -36,9 +39,39 @@ aheadloop doctor            # checks Docker, the daemon, the configuration, the 
 ```
 
 `aheadloop init` writes a version 2 [`aheadloop.json`](configuration.md). For a Go module it
-generates `build`, `vet`, `fmt` and `test` checks plus an optional uncached test check; for
+generates `build`, `vet`, `fmt` and `test` checks plus an optional uncached test check; when
+`go.mod` requires external modules it adds a verified module download (`deps`,
+[artifacts.md](artifacts.md#verified-go-modules)) that the other checks consume offline. For
 anything else it writes one placeholder check that you must edit. Review the file before you
 approve it.
+
+### Choosing the execution image
+
+Checks run in the image of `defaults.image` (or a check's `image`), pinned by digest, without
+network access unless a check sets `network: bridge`. The generated Go checks use the official
+Go image with `CGO_ENABLED=0`. Pick the image the way you would for CI:
+
+- **Pure Go:** the generated image is enough.
+- **CGO or native libraries** (for example GTK, SQLite with CGO, system headers): the official
+  Alpine image has no C toolchain or those libraries, and checks have no network to install them.
+  Build the image you need as part of verification and run the checks in it:
+
+  ```json
+  {"name": "toolchain", "kind": "image", "network": "bridge", "build": {"context": "ci", "dockerfile": "Dockerfile"}},
+  {"name": "build", "image_from": "toolchain", "run": ["go", "build", "./..."],
+   "env": {"CGO_ENABLED": "1", "GOFLAGS": "-mod=readonly -buildvcs=false", "GOTOOLCHAIN": "local"}}
+  ```
+
+  `ci/Dockerfile` starts from a pinned Go image and installs the compiler and `-dev` packages;
+  `"network": "bridge"` lets its `RUN` steps download them (image builds have no network
+  otherwise).
+  The image's content identity enters the identity of every check that runs in it
+  ([artifacts.md](artifacts.md#image-builds)). Alternatively, build and pin such an image
+  yourself and set it as `defaults.image`.
+- **GUI or platform code** that needs a display, a desktop session or a non-Linux operating
+  system cannot be verified in a Linux container. Scope those packages out of the checks
+  explicitly (for example `go test $(go list ./... | grep -v /gui)`) and record that they are
+  not verified; never mark a check optional only to make a gate pass.
 
 ### Approve the policy
 

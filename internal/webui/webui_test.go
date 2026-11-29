@@ -12,6 +12,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -858,5 +859,56 @@ func TestCancelledComputationIsNotCached(t *testing.T) {
 	}
 	if v, err := cached(c, "k", time.Minute, f); err != nil || v != "ok" || calls != 2 {
 		t.Fatalf("cancellation was cached: %q %v (calls %d)", v, err, calls)
+	}
+}
+
+// A browser that stops reading a live stream (a real TCP connection whose
+// receive window fills) does not hold the server: its slot is released and
+// the server closes the connection within the stream's write deadline.
+func TestStalledStreamConnectionIsReleased(t *testing.T) {
+	if testing.Short() {
+		t.Skip("waits for the stream write deadline (10 s)")
+	}
+	e := newEnv(t)
+	tok := e.login()
+	conn, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(e.port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.(*net.TCPConn).SetReadBuffer(4096)
+	fmt.Fprintf(conn, "GET /api/v1/stream HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nAuthorization: %s\r\n\r\n", e.port, authz(tok))
+	status, err := bufio.NewReader(conn).ReadString('\n')
+	if err != nil || !strings.Contains(status, " 200 ") {
+		t.Fatalf("stream: %q %v", status, err)
+	}
+	clients := func() int { e.s.hub.mu.Lock(); defer e.s.hub.mu.Unlock(); return len(e.s.hub.clients) }
+	// The client reads nothing more; the server keeps sending.
+	big := bytes.Repeat([]byte("x"), 64<<10)
+	stalled := time.Now()
+	for i := 0; clients() > 0; i++ {
+		if time.Since(stalled) > 30*time.Second {
+			t.Fatal("stalled client still subscribed after 30 s")
+		}
+		e.s.hub.mu.Lock()
+		e.s.hub.broadcast(message{id: int64(1_000_000 + i), event: "aheadloop", data: big})
+		e.s.hub.mu.Unlock()
+		time.Sleep(10 * time.Millisecond)
+	}
+	// Still not reading: the blocked write hits its deadline, the handler
+	// returns and the server closes the connection. Reading afterwards gets
+	// what was buffered, then the end of the connection, not more data.
+	time.Sleep(15 * time.Second)
+	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	n, err := io.Copy(io.Discard, conn)
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		t.Fatalf("connection still open %s after the client stalled (read %d bytes)", time.Since(stalled).Round(time.Second), n)
+	}
+	t.Logf("slot released and connection closed %s after the client stalled", time.Since(stalled).Round(time.Second))
+	// Every slot is usable again.
+	for i := 0; i < maxClients; i++ {
+		_, stop := e.stream(tok, 0)
+		defer stop()
 	}
 }

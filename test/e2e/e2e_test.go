@@ -5,6 +5,8 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -62,7 +64,11 @@ func newEnv(t *testing.T, daemonArgs ...string) *env {
 		t.Fatalf("daemon start: %s", se)
 	}
 	t.Cleanup(func() {
+		// Dependency caches are Docker named volumes on Docker Desktop:
+		// removing the home would leave them behind.
+		e.run("", "cache", "prune", "--all-deps")
 		e.run("", "daemon", "stop")
+		removeCacheVolumes(home) // a test may have stopped the daemon itself
 		os.RemoveAll(home)
 	})
 	return e
@@ -667,5 +673,15 @@ func TestSingleInstanceAndSocketPermissions(t *testing.T) {
 	di, _ := os.Stat(filepath.Join(e.home, "run"))
 	if di.Mode().Perm() != 0o700 {
 		t.Fatalf("run dir mode %v", di.Mode())
+	}
+}
+
+// removeCacheVolumes removes the Docker cache volumes of a daemon home: they
+// carry the home's instance label (sha256 of the absolute home path).
+func removeCacheVolumes(home string) {
+	sum := sha256.Sum256([]byte(home))
+	out, _ := exec.Command("docker", "volume", "ls", "--quiet", "--filter", "label=aheadloop.instance="+hex.EncodeToString(sum[:8])).Output()
+	if v := strings.Fields(string(out)); len(v) > 0 {
+		exec.Command("docker", append([]string{"volume", "rm", "--force"}, v...)...).Run()
 	}
 }

@@ -1028,7 +1028,12 @@ func TestStarvationPrevention(t *testing.T) {
 			}
 			r, err := h.e.Submit(context.Background(), SubmitInput{Session: noisy.ID})
 			if err == nil {
-				h.waitAll(r) // keeps itself blocked => preferred by agent-aware scheduling
+				// Keeps itself blocked => preferred by agent-aware
+				// scheduling. Not h.waitAll: its t.Fatal would run on this
+				// goroutine when the engine shuts down after the test.
+				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+				h.e.Wait(ctx, WaitInput{Request: r.ID})
+				cancel()
 			}
 		}
 	}()

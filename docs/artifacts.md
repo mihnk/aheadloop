@@ -47,7 +47,8 @@ and published:
 - regular files are hashed (SHA-256) and stored; symlinks must be relative and stay inside the
   output; special files are refused;
 - files matching the built-in secret patterns (`.env*`, `*.pem`, `*.key`, SSH and cloud
-  credential files) are refused unless the output excludes them explicitly;
+  credential files) are refused unless the output excludes them explicitly; the error names
+  every such path (the first 20 and a count, never content) so one change can exclude them all;
 - the output must exist and stay within `max_mb` and 200,000 files;
 - new bytes are reserved against the object store's hard limit before they are written;
 - the artifact's identity is the hash of its manifest (path, type, executable bit, content
@@ -85,7 +86,59 @@ With network access it is **not** reuse-eligible: a lockfile does not prove what
 serves (install scripts, republished packages, unpinned transitive content). It executes on
 every request; its consumers are reused when the published artifact is byte-identical.
 Preparation without network access (vendored or offline inputs) follows the normal eligibility
-rules.
+rules. The one exception is the verified Go module download below.
+
+### Verified Go modules
+
+`"verify": "go-modules"` is a dependency phase whose command Aheadloop fixes and whose result
+may be reused ([ADR-0009](architecture/decisions/0009-verified-go-module-reuse.md)).
+`aheadloop init` proposes it for a Go module with external requirements:
+
+```json
+{"name": "deps", "kind": "dependencies", "verify": "go-modules", "network": "bridge", "reuse": "result",
+ "inputs": ["go.mod", "go.sum"],
+ "env": {"GOMODCACHE": "/workspace/gomod", "GOFLAGS": "-modcacherw", "GOTOOLCHAIN": "local"},
+ "outputs": [{"name": "modules", "path": "gomod/", "max_mb": 4096, "exclude": ["cache/download/sumdb/"]}]},
+{"name": "build", "uses": [{"artifact": "deps.modules", "path": "/gomod"}], "run": ["go", "build", "./..."],
+ "env": {"GOMODCACHE": "/gomod", "GOFLAGS": "-mod=readonly -buildvcs=false", "GOPROXY": "off", "GOTOOLCHAIN": "local"}}
+```
+
+The fixed command overrides every setting that could weaken module authentication or add
+credentials (including the image's environment, go env files, `GOAUTH`, netrc and git
+configuration) and checks with `go env` that the overridden values are in effect. It starts from
+an empty module cache, downloads the build list, and fails unless every downloaded module zip and
+`go.mod` has its exact hash in `go.sum`, `go mod verify` passes and `go.sum` is unchanged. Its log ends with
+`N module(s) downloaded, each pinned by go.sum`.
+
+Rules, checked when the policy is validated:
+
+| Field | Rule |
+| --- | --- |
+| `kind` | `dependencies` |
+| `run` | absent (the command is fixed) |
+| `network` | `bridge` |
+| `inputs` | exactly `go.mod` and `go.sum` (Go workspaces are not supported) |
+| `outputs` | exactly one, the module cache; `env.GOMODCACHE` is `/workspace/<its path>` |
+| `env` | only `GOMODCACHE`, `GOPROXY`, `GOFLAGS` (`-modcacherw` only) and `GOTOOLCHAIN` (`local`, required) |
+| `GOPROXY` | `direct`, `off` or http(s) proxy URLs, without credentials, query or fragment; default `https://proxy.golang.org,direct` (set explicitly, not taken from the image) |
+| `image` | the policy's image; `image_from` is rejected (a built image comes from workspace content) |
+| `caches`, `uses` | none |
+
+Behaviour:
+
+- Unchanged `go.mod` and `go.sum`: the stored module tree is reused; nothing is downloaded.
+- A changed `go.mod` or `go.sum` downloads again. Identical content keeps the consumers'
+  identities.
+- A module that `go.sum` does not pin fails the phase with the module named; nothing consumes it.
+- Damaged stored module content fails the consumer with `error`; the stored result is
+  discarded, and the next request downloads again and repairs the stored objects.
+- Modules that need credentials are not supported: no credentials reach the phase, so a
+  private module fails to download (fail closed). Prepare private modules with an ordinary
+  dependency phase, which executes on every request and is never reused.
+- Local `replace` directives that point into the repository (`=> ./lib`) fail: only `go.mod` and
+  `go.sum` are in the phase's workspace. Vendored modules (`vendor/`) are not used by it.
+- The output is not refused for file names that look like secrets: it is the authenticated
+  module graph, not workspace content.
 
 ## Image builds
 

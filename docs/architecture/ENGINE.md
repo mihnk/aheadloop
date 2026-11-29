@@ -109,7 +109,10 @@ Scheduling decisions are recorded with their reason (`GET /v1/scheduler`).
   stopped only when no consumer remains.
 - **Supersession.** A new request in a session supersedes the session's earlier active requests,
   except requests someone is actively waiting on (`declared` or `integration` waits; `background`
-  waits protect nothing).
+  waits protect nothing). Attempts the superseded requests leave without consumers are stopped
+  only after the new request is planned, so an attempt with an identity the new request needs
+  (for example an explicit `verify` of content a change already submitted) is joined and keeps
+  running instead of being cancelled and restarted.
 - **Disconnects.** A client disconnect or wait timeout ends the wait, never the request. Requests
   end through `cancel`, supersession, `session end --cancel-pending` or shutdown.
 

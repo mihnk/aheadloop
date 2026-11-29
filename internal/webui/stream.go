@@ -251,6 +251,7 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 	// but a write deadline would; extend it per message.
 	rc := http.NewResponseController(w)
 	rc.SetReadDeadline(time.Time{})
+	rc.SetWriteDeadline(time.Now().Add(10 * time.Second)) // the backlog, too
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")
 	h.Set("Cache-Control", "no-store")

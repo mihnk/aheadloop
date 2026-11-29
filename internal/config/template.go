@@ -22,6 +22,9 @@ func Template(workspace string) Config {
 	id := sanitizeID(filepath.Base(workspace))
 	f := false
 	if _, err := os.Stat(filepath.Join(workspace, "go.mod")); err == nil {
+		if goExternalModules(workspace) {
+			return goWithModules(id)
+		}
 		return Config{
 			Version: Version, Project: Project{ID: id},
 			Defaults:    Defaults{Image: GoImage, TimeoutSeconds: 600, CPUs: 2, MemoryMB: 2048, Network: "none"},
@@ -66,6 +69,52 @@ func Migrate(c Config) Config {
 	}
 	out.Caches = append([]Cache(nil), c.Caches...)
 	return out
+}
+
+// goExternalModules reports a module that requires other modules and has
+// a go.sum: its checks need those modules, which the network-less checks
+// cannot download.
+func goExternalModules(workspace string) bool {
+	if _, err := os.Stat(filepath.Join(workspace, "go.sum")); err != nil {
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(workspace, "go.mod"))
+	if err != nil {
+		return false
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		if l = strings.TrimSpace(l); l == "require (" || strings.HasPrefix(l, "require ") {
+			return true
+		}
+	}
+	return false
+}
+
+// goWithModules is the Go template for a module with external
+// dependencies: a verified module download (verify "go-modules": fixed
+// command, go.sum-pinned content, reused while go.mod and go.sum are
+// unchanged) whose module cache the network-less checks mount read-only.
+func goWithModules(id string) Config {
+	f := false
+	env := goEnv()
+	env["GOMODCACHE"] = "/gomod"
+	mods := []Use{{Artifact: "deps.modules", Path: "/gomod"}}
+	return Config{
+		Version: Version, Project: Project{ID: id},
+		Defaults:    Defaults{Image: GoImage, TimeoutSeconds: 600, CPUs: 2, MemoryMB: 2048, Network: "none"},
+		Concurrency: Concurrency{MaxParallel: 4},
+		Caches:      []Cache{{Name: "go-build", Path: "/cache/go-build", Scope: ScopeProject, Writers: WritersShared, MaxMB: 4096}},
+		Checks: []Check{
+			{Name: "deps", Kind: KindDependencies, Verify: VerifyGoModules, Network: "bridge", Inputs: []string{"go.mod", "go.sum"}, Reuse: ReuseResult,
+				Env:     map[string]string{"GOMODCACHE": "/workspace/gomod", "GOFLAGS": "-modcacherw", "GOTOOLCHAIN": "local"},
+				Outputs: []Output{{Name: "modules", Path: "gomod/", MaxMB: 4096, Exclude: []string{"cache/download/sumdb/"}}}},
+			{Name: "build", Run: []string{"go", "build", "./..."}, Env: env, Uses: mods, Caches: []string{"go-build"}},
+			{Name: "vet", Run: []string{"go", "vet", "./..."}, Env: env, Uses: mods, Caches: []string{"go-build"}, DependsOn: []string{"build"}},
+			{Name: "fmt", Run: []string{"sh", "-c", "out=\"$(gofmt -l -d .)\"; test -z \"$out\" || { printf '%s\\n' \"$out\"; echo 'gofmt: the files above are not formatted (apply the diff, or run gofmt -w)'; exit 1; }"}, Env: goEnv(), Reuse: ReuseResult},
+			{Name: "test", Run: []string{"go", "test", "./..."}, Env: env, Uses: mods, Caches: []string{"go-build"}, DependsOn: []string{"build"}},
+			{Name: "test-uncached", Run: []string{"go", "test", "-count=1", "./..."}, Env: env, Uses: mods, Caches: []string{"go-build"}, Reuse: ReuseNone, Required: &f, DependsOn: []string{"build"}},
+		},
+	}
 }
 
 func goEnv() map[string]string {

@@ -18,6 +18,10 @@ type Spec struct {
 	Env       evidence.Environment // resolved image
 	Workspace string               // host directory mounted read-write at /workspace (a private copy of the snapshot)
 	CacheDirs map[string]string    // cache name -> host directory
+	// ScratchCaches names the caches that live only for this execution
+	// (execution scope, or an empty cache instead of a project one): an
+	// executor that keeps caches outside CacheDirs removes them afterwards.
+	ScratchCaches map[string]bool
 	// Mounts are additional read-only bind mounts (consumed artifacts):
 	// private copies the daemon materialised and verified.
 	Mounts   []Mount

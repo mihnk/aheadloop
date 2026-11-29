@@ -3,10 +3,10 @@
 Implemented in `internal/evidence`, `internal/engine/identity.go`, `internal/engine/gates.go` and
 `internal/gate`.
 
-## Identity (schema `aheadloop/identity/v2`)
+## Identity (schema `aheadloop/identity/v3`)
 
 A result applies only to an execution with exactly the same identity:
-`identity = sha256("aheadloop/identity/v2", canonical JSON of the components below)`. The
+`identity = sha256("aheadloop/identity/v3", canonical JSON of the components below)`. The
 components are stored with the evidence (`evidence.inputs`), so a cache miss can name what
 changed.
 
@@ -14,7 +14,7 @@ changed.
 | --- | --- |
 | `project` | the project; results never cross projects |
 | `policy` | the approved policy revision the check definition comes from; any approved change invalidates every result of the project (conservative) |
-| `check_digest` | the fully resolved check: command, image reference, environment, limits, network, user, read-only root, mounted caches (declaration and mode), declared inputs, reuse mode, kind, outputs, uses, build; `platform`, `retry` and `workspace` only when set |
+| `check_digest` | the fully resolved check: command, image reference, environment, limits, network, user, read-only root, mounted caches (declaration and mode), declared inputs, reuse mode, kind, outputs, uses, build; `platform`, `retry`, `workspace`, `tmp_mb`, `complete_on_failure` and `verify` only when set |
 | `source`, `source_digest` | the whole snapshot hash, or the digest of exactly the declared input files' manifest entries |
 | `upstream` | the identity of every `depends_on` check, recursively |
 | `artifacts` | per consumed artifact: mount path and content digest (not the producer's identity) |

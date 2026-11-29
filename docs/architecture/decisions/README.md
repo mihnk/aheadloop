@@ -14,5 +14,6 @@ these decisions needs a new record.
 | [0006](0006-one-engine.md) | One engine for standalone and distributed operation |
 | [0007](0007-journal-instead-of-database.md) | Durable state in a write-ahead journal, not a database |
 | [0008](0008-narrow-kubernetes-client.md) | A narrow Kubernetes client instead of client-go |
+| [0009](0009-verified-go-module-reuse.md) | A verified Go module download (`"verify": "go-modules"`) may be reused |
 
 Format: Status, Context, Options, Decision, Consequences.

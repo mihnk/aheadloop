@@ -171,6 +171,12 @@ func (e *Executor) Build(ctx context.Context, s executor.BuildSpec) executor.Bui
 		if strings.Contains(res.Tail, "cannot allocate memory") || strings.Contains(res.Tail, "ResourceExhausted") {
 			return finish(evidence.Failed, "image build failed: the build exceeded the builder's memory limit ("+lastLine(res.Tail)+")")
 		}
+		if strings.Contains(res.Tail, "exit code: 137") {
+			// SIGKILL of a RUN step: the kernel's OOM killer when the step
+			// exceeds the builder's memory limit (the same limit can also
+			// surface as a failed allocation, above).
+			return finish(evidence.Failed, "image build failed: a build step was killed (exit code 137, usually the builder's memory limit): "+lastLine(res.Tail))
+		}
 		return finish(evidence.Failed, "image build failed: "+lastLine(res.Tail))
 	}
 	res.ExitCode = 0
@@ -433,9 +439,14 @@ func (e *Executor) RemoveImage(ctx context.Context, ref string) error {
 }
 
 // RunProfile is the profile of check containers (identity component): the
-// template version, the PID limit and the default user.
+// template version, the PID limit, the default user and, when caches are
+// Docker named volumes, that storage (another file system than a bind mount).
 func (e *Executor) RunProfile() string {
-	return fmt.Sprintf("%s;pids=%d;user=%s", Profile, e.pids(), defaultUser())
+	p := fmt.Sprintf("%s;pids=%d;user=%s", Profile, e.pids(), defaultUser())
+	if e.CacheVolumes {
+		p += ";caches=volume"
+	}
+	return p
 }
 
 // SaveImage writes an image to a tar file (artifact export); dst must not

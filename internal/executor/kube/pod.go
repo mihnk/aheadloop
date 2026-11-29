@@ -45,8 +45,18 @@ type workload struct {
 	user       *uidgid
 	artifacts  []artifactMount
 	caches     []config.CacheMount
+	tmpMB      int // the check's tmp_mb (0: the executor's tmp size)
 	// build Pods
 	buildkit bool
+}
+
+// tmpSize is the /tmp size of the workload: the check's tmp_mb, else the
+// executor's default.
+func (w *workload) tmpSize(def int) int {
+	if w.tmpMB > 0 {
+		return w.tmpMB
+	}
+	return def
 }
 
 type artifactMount struct {
@@ -134,7 +144,7 @@ func (b *Backend) job(w *workload) (*kube.Job, error) {
 		{Name: "secret", Secret: &kube.SecretVolumeSource{SecretName: w.name, DefaultMode: kube.Ptr(int32(0o440))}},
 		{Name: "workspace", EmptyDir: &kube.EmptyDirVolumeSource{SizeLimit: quantityMB(b.cfg.WorkspaceSizeMB)}},
 		{Name: "artifacts", EmptyDir: &kube.EmptyDirVolumeSource{SizeLimit: quantityMB(b.cfg.WorkspaceSizeMB)}},
-		{Name: "tmp", EmptyDir: &kube.EmptyDirVolumeSource{SizeLimit: quantityMB(b.cfg.TmpSizeMB)}},
+		{Name: "tmp", EmptyDir: &kube.EmptyDirVolumeSource{SizeLimit: quantityMB(w.tmpSize(b.cfg.TmpSizeMB))}},
 	}
 	user := w.user
 	main := kube.Container{Name: cMain, Image: w.image, ImagePullPolicy: "IfNotPresent", Command: w.command, Args: w.args, WorkingDir: w.workingDir, Env: env,

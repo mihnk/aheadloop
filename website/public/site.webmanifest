@@ -1,7 +1,7 @@
 {
   "name": "Aheadloop",
   "short_name": "Aheadloop",
-  "description": "Verification that keeps up with coding agents.",
+  "description": "Continuous verification for coding agents.",
   "start_url": "/",
   "display": "browser",
   "background_color": "#f5f4f0",

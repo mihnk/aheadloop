@@ -566,8 +566,11 @@ func (e *Engine) watchResult(w *watcher) (WatchResult, bool) {
 	}
 	switch {
 	case r.State == RequestActive:
+		// Early pass (optional checks still running) only when every
+		// required check passed: an errored, skipped or cancelled required
+		// check is not a pass; the request's result decides when it ends.
 		for _, c := range r.Checks {
-			if c.Required && !c.Terminal() {
+			if c.Required && (!c.Terminal() || evidence.Outcome(c.Status) != evidence.Passed) {
 				return WatchResult{}, false
 			}
 		}

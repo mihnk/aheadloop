@@ -27,6 +27,11 @@ Logs: `~/.aheadloop/daemon.log` (daemon started with `daemon start`), `~/.aheadl
 | configuration error on `reuse "result" is not allowed` | the check has network access, a project-scoped cache or a credential-like variable ([caching.md](caching.md)) |
 | a check runs every time although nothing changed | it is not opted into `"reuse": "result"`, or is not eligible; `aheadloop status --request ID --json` shows each check's `cache` status and reason |
 | a declared-input check fails with "not found" | an undeclared file is needed: add it to `inputs` |
+| a check fails with `offline_dependency` and a hint | it tried to download (module proxy, registry) without network access. Download in a dependency phase and consume it ([artifacts.md](artifacts.md#dependency-preparation)); for Go, `aheadloop init` proposes a verified module download |
+| `output contains a file matching a secret pattern: N file(s): ...` | the output contains files named like credentials (test fixtures, keys). Every path is listed: exclude them in `outputs[].exclude`, or fix the build |
+| `"**" is not supported` | `dir/` already matches a directory at any depth and `*.ext` a file name anywhere: use those |
+| `no space left on device` under `/tmp` | raise the check's `tmp_mb` (default 1024, at most `memory_mb`) or point the tool's temporary directory at an execution-scoped cache |
+| a check needs `gcc`, `cgo` or native headers | the image lacks them: see [choosing the execution image](getting-started.md#choosing-the-execution-image) |
 | capture fails on a symlink | the symlink points outside the workspace: exclude it in `snapshot.exclude` |
 | gate `unknown` after upgrading | evidence from an older identity schema satisfies no current gate: verify again |
 | agent hooks do nothing | `aheadloop integration status`, `aheadloop doctor`, `hooks.log`; Codex needs project trust and hook review |

@@ -156,3 +156,35 @@ func TestClassify(t *testing.T) {
 		}
 	}
 }
+
+// A network-less check that needed dependencies gets an actionable hint.
+func TestOfflineDependencyFailuresGetAHint(t *testing.T) {
+	for _, out := range []string{
+		"go: could not create module cache: mkdir /go/pkg: read-only file system",
+		"go: github.com/x/y@v1.0.0: module lookup disabled by GOPROXY=off",
+		"npm error code ENOTFOUND",
+		"W: Failed to fetch http://deb.debian.org/debian/dists/bookworm-updates/InRelease  Temporary failure resolving 'deb.debian.org'",
+	} {
+		if Classify("build", "failed", out) != "offline_dependency" || OfflineHint(out) == "" {
+			t.Fatalf("%q: %s", out, Classify("build", "failed", out))
+		}
+	}
+	if OfflineHint("--- FAIL: TestX") != "" {
+		t.Fatal("hint for an ordinary test failure")
+	}
+	f := Build(Input{Checks: []CheckInput{{Name: "build", Required: true, Status: "failed", ExitCode: 1, Tail: "go: could not create module cache: mkdir /go/pkg: read-only file system"}}}, Limits{})
+	if !strings.Contains(f.Text(4000), `hint: the check runs without network`) {
+		t.Fatalf("%s", f.Text(4000))
+	}
+}
+
+// A full /tmp names tmp_mb.
+func TestFullTmpGetsAHint(t *testing.T) {
+	out := "/usr/local/go/pkg/tool/linux_arm64/link: mapping output file failed: no space left on device"
+	if h := Hint(out); !strings.Contains(h, "tmp_mb") {
+		t.Fatalf("hint %q", h)
+	}
+	if Hint("--- FAIL: TestX") != "" {
+		t.Fatal("hint for an ordinary failure")
+	}
+}

@@ -3,9 +3,9 @@ import type { Copy } from './en';
 /* Turkish copy. Typed against the English object: every key must exist. */
 export const tr: Copy = {
   meta: {
-    title: 'Aheadloop — kodlama ajanlarına yetişen doğrulama',
+    title: 'Aheadloop — Kodlama ajanları için sürekli doğrulama',
     description:
-      'CI commit’leri iş bittikten sonra kontrol eder. Aheadloop bir kodlama ajanının işini iş sürerken kontrol eder: her değişiklikte ve teslim edilecek kodun tam kendisi üzerinde bir kez daha. Kendi altyapınızda: makinenizde ya da yönettiğiniz sunucularda.',
+      'Kodlama ajanları için sürekli doğrulama. Ajanlar çalışırken kodu doğrulayın, yürütmeyi paylaşılan altyapıda koordine edin ve güvenilir doğrulama kanıtını CI’a taşıyın. Kendi altyapınızda: makinenizde ya da yönettiğiniz sunucularda.',
   },
   nav: {
     label: 'Ana menü',
@@ -25,7 +25,7 @@ export const tr: Copy = {
     fig: 'Şekil',
   },
   footer: {
-    tagline: 'Daha çok doğrulanmış yazılım. Daha az bekleme.',
+    tagline: 'Kodlama ajanları için sürekli doğrulama.',
     product: 'Ürün',
     project: 'Proje',
     note: 'Bir mihnk projesi. Yayın öncesi; kaynak kod henüz açık değil.',
@@ -33,16 +33,15 @@ export const tr: Copy = {
 
   home: {
     eyebrow: 'Ajanlar için doğrulama altyapısı',
-    title:
-      'CI commit’leri iş bittikten sonra kontrol eder. <span>Aheadloop işi, iş sürerken.</span>',
-    lead: 'Kodlama ajanları kodu, bir pipeline’ın yanıt verebileceğinden daha hızlı değiştirir. Aheadloop, ajanın her değişikliğinde derlemeyi, testleri ve linter’ları kendi makinenizde ya da yönettiğiniz worker’larda çalıştırır; ajan hâlâ çalışırken neyin bozulduğunu söyler ve ajan “bitti” demeden önce teslim edilecek kodun tam kendisini bir kez daha kontrol eder.',
+    title: 'Kodlama ajanları için <span>sürekli doğrulama.</span>',
+    lead: 'Ajanlar çalışırken kodu doğrulayın, yürütmeyi paylaşılan altyapıda koordine edin ve güvenilir doğrulama kanıtını CI’a taşıyın. Aheadloop, ajanın her değişikliğinde derlemeyi, testleri ve linter’ları kendi makinenizde ya da yönettiğiniz worker’larda çalıştırır; ajan hâlâ çalışırken neyin bozulduğunu söyler ve ajan “bitti” demeden önce teslim edilecek kodun tam kendisini bir kez daha kontrol eder.',
     ctaStart: 'Başlarken',
     ctaEvidence: 'Kanıtları gör',
     meta: 'Kendi altyapınızda · Claude Code, Codex ve her CLI ajanıyla · yayın öncesi',
 
     loopsTitle: 'İki döngü',
     loopsCaption:
-      'Dış döngü klasik olanı: ajan işi bitirir, push eder ve CI’ın bir commit hakkında rapor vermesini bekler. Aheadloop ajanın kendisinin etrafına bir iç döngü ekler; sorunların çoğu daha hiçbir şey push edilmeden yakalanır ve düzeltilir. CI’ınız yerinde kalır.',
+      'Dış döngü klasik olanı: ajan işi bitirir, push eder ve CI’ın bir commit hakkında rapor vermesini bekler. Aheadloop ajanın kendisinin etrafına bir iç döngü ekler; sorunlar daha hiçbir şey push edilmeden yakalanıp düzeltilebilir. CI’ınız yerinde kalır.',
     classic: {
       title: 'Klasik döngü',
       sub: 'iş bittikten sonra doğrulama',
@@ -144,7 +143,7 @@ export const tr: Copy = {
     ],
     agentsLink: 'Entegrasyon nasıl çalışır',
 
-    closingTitle: 'Ajanlarınıza daha hızlı bir döngü verin.',
+    closingTitle: 'Ajanlarınız çalışırken doğrulayın.',
     closingText: 'Docker olan bir makinede beş komut.',
   },
 
@@ -157,7 +156,7 @@ export const tr: Copy = {
 
     sessionTitle: 'Bir oturum',
     sessionCaption:
-      'Örnek bir oturum. Ajan hiçbir zaman bir pipeline için durmaz; yalnızca bir kez, kısa süre, son kod için bekler.',
+      'Örnek bir oturum. Ajan hiçbir zaman bir pipeline için durmaz; yalnızca bir kez, son kod için bekler.',
     story: {
       agent: 'Ajan',
       writing: 'kod yazıyor',

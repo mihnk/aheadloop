@@ -39,6 +39,8 @@ make test                        # vet + everything, race-enabled
 cd frontend && pnpm check        # typecheck, lint, unit tests, build
 make test-ui-e2e                 # live console, real daemon and Docker, headless Chrome
 scripts/k8s-kind-up.sh && AHEADLOOP_K8S_E2E=1 go test -count=1 -timeout 60m -run K8s ./test/e2e
+make release-candidate           # release archives, checksums, SBOMs, chart (docs/releasing.md)
+make release-image-candidate     # the two-platform OCI image layout (never pushed)
 ```
 
 - Never report a test or check as passed unless you ran it and saw it pass. Say what you did not
@@ -50,8 +52,9 @@ scripts/k8s-kind-up.sh && AHEADLOOP_K8S_E2E=1 go test -count=1 -timeout 60m -run
   homes, never for this repository.
 - Scripts and browser tests never write into `docs/`. Use `scripts/assets-guard.sh`
   (`shots_dir`, `evidence_dir`); output goes to a temporary directory by default.
-- This repository verifies itself with the root `aheadloop.json`. Its Docker e2e tests are not run
-  inside it (no Docker-in-Docker, no Docker socket mount).
+- This repository verifies itself with the root `aheadloop.json`. Its Docker e2e, browser,
+  Kubernetes and release tests are not run inside it (no Docker-in-Docker, no Docker socket
+  mount): they run on the host or in GitHub Actions.
 - When UI behaviour changes, check the affected screens in a browser in both themes if one is
   available, and say how.
 
@@ -111,7 +114,9 @@ Weakening one of these needs an explicit, documented decision first
   evidence.
 - Only passed results of checks that opt in with `"reuse": "result"` and are eligible are reused,
   always re-validated. A check with network access, persistent caches or credentials is never
-  reuse-eligible.
+  reuse-eligible; the one exception is the fixed, verified Go module download
+  (`"verify": "go-modules"`,
+  [ADR-0009](docs/architecture/decisions/0009-verified-go-module-reuse.md)).
 - A gate accepts another session's result only through a recorded, eligible reuse.
 - A reused result is never presented as a new execution, never gets an execution (attempt)
   record, and no "time saved" is estimated.
@@ -180,12 +185,18 @@ Weakening one of these needs an explicit, documented decision first
 
 - **Never approve policies.** Do not run `aheadloop policy approve`; approval is the developer's
   decision.
-- Never install agent hooks into this repository's own `.claude/` or `.codex/` while an agent is
-  working in it, and never edit global agent configuration (`~/.claude`, `~/.codex`) or Codex
-  trust state.
+- Aheadloop is developed with Aheadloop: a separately installed, pinned stable binary verifies
+  this repository with the root `aheadloop.json` (fast checks on every change, `test-race` after
+  them, the completion gate before a task is reported done). Candidate binaries built from this
+  tree never replace the stable one automatically; promotion follows independent verification.
+- The repository's agent hooks (`aheadloop integration install claude-code`, project-local) are
+  installed by the developer. Agents never install, change or remove them, and never edit global
+  agent configuration (`~/.claude`, `~/.codex`) or Codex trust state.
 - Never place administrator credentials in agent workspaces.
 - Do not commit, push, create remote repositories or publish anything unless explicitly asked for
-  that specific action. Do not choose or change the software license.
+  that specific action: that includes Git tags, image pushes (`release-image.sh --push`), release
+  drafts and starting the release workflow with `publish`. Do not choose or change the software
+  license.
 - Preserve unrelated files. If something outside the task is broken, report it instead of fixing
   it silently.
 - Claims about real agent integrations need a real agent run. Label fixture-driven hook tests

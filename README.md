@@ -1,11 +1,16 @@
 # Aheadloop
 
+**Continuous verification for coding agents.** Verify code while agents work, coordinate
+execution across shared infrastructure, and carry trusted verification evidence into CI.
+
 Aheadloop is self-hosted verification infrastructure for developers and coding agents. It runs a
 project's builds, tests and other checks against immutable snapshots of a workspace while the
 agent keeps working, and answers one question precisely: did this exact code pass the project's
 approved checks?
 
-Status: pre-release. There are no published releases; build from source.
+Status: early alpha. The first release, `0.1.0-alpha.1`, is in preparation and has not been
+published; build from source. Expect incompatible changes between alpha releases
+([docs/releasing.md](docs/releasing.md#alpha-stability)).
 
 ![The console: a CI request with a server-verified commit, reused and fresh checks](docs/images/console-ci-request.png)
 
@@ -36,8 +41,9 @@ check an agent quietly weakened must never make unverified code look verified.
   evidence never passes.
 - **Reuse.** Identical in-flight executions are shared between requests. A completed passed
   result is reused only for checks that opt in and are eligible (no network, no persistent
-  caches, no credentials), only for an identical identity, and always recorded as a reuse with
-  its origin. Dependency caches accelerate tools but are never evidence.
+  caches, no credentials; the one network exception is the fixed, `go.sum`-verified Go module
+  download), only for an identical identity, and always recorded as a reuse with its origin.
+  Dependency caches accelerate tools but are never evidence.
 - **Executors.** Checks run in hardened Docker containers locally, on remote Docker workers of a
   central server, or as Kubernetes Jobs.
 
@@ -77,6 +83,22 @@ make install      # optional: copy to ~/.local/bin
 ```
 
 Agent hooks call the binary by absolute path, so install it somewhere stable first.
+`aheadloop version` shows the version, whether it is a release or a development build, and the
+source commit.
+
+Release archives (Linux and macOS, amd64 and arm64), the container image and the Helm chart are
+built with `make release-candidate` and `make release-image-candidate`; each archive contains
+`INSTALL.md` with checksum verification, upgrade and uninstall steps. See
+[docs/releasing.md](docs/releasing.md).
+
+Tested platforms:
+
+- **macOS arm64:** native.
+- **Linux arm64:** binary and image, in containers on macOS.
+- **Linux amd64 and macOS amd64:** cross-compiled. The amd64 binaries ran only under emulation
+  (version and notices checks).
+
+Windows is not supported.
 
 ## Quick start (standalone)
 
@@ -88,7 +110,7 @@ aheadloop doctor
 
 aheadloop session start --agent me
 aheadloop verify --async        # snapshot and submit; keep working
-aheadloop wait                  # block only when you need the result
+aheadloop verify                # block until the current workspace is verified (shares running work)
 aheadloop feedback              # what failed, where, what to do next
 aheadloop gate                  # passed | failed | pending | unknown for the workspace now
 aheadloop ui                    # read-only console at http://127.0.0.1:7420
@@ -137,8 +159,8 @@ Read [docs/security.md](docs/security.md) before deploying. In short:
   its identified inputs.
 
 Not implemented: short-lived CI credentials from the CI system (for example OIDC), a published
-CI action, pushing images to registries, persistent dependency caches and `image_from` on
-Kubernetes, more than one server replica.
+CI action, pushing images built by checks to registries, persistent dependency caches and
+`image_from` on Kubernetes, more than one server replica, Windows.
 
 ## Development
 
@@ -148,6 +170,7 @@ go test -race -short ./...       # unit, property and race tests (no Docker)
 go test -count=1 -timeout 30m ./test/e2e/     # end-to-end tests against real Docker
 cd frontend && pnpm check        # console: typecheck, lint, unit tests, build
 make test-ui-e2e                 # console in a headless browser against a real daemon and Docker
+make release-candidate           # release archives, checksums, SBOMs and chart in dist/ (docs/releasing.md)
 ```
 
 Contributors start with [CONTRIBUTING.md](CONTRIBUTING.md); coding agents working on this

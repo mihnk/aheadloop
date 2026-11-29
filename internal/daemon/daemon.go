@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -114,7 +115,7 @@ func Start(o Options) (*Daemon, error) {
 	}
 	ex := o.Executor
 	if ex == nil {
-		d := &docker.Executor{Instance: p.Instance(), AllowPull: true, Limits: o.Builder}
+		d := &docker.Executor{Instance: p.Instance(), AllowPull: true, Limits: o.Builder, CacheVolumes: cacheVolumes()}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		if err := d.Available(ctx); err != nil {
 			o.Logger.Printf("warning: %v (verification will fail until Docker is available)", err)
@@ -496,4 +497,18 @@ func apiVersion(h http.Handler) http.Handler {
 		w.Header().Set("Aheadloop-API", v)
 		h.ServeHTTP(w, r)
 	})
+}
+
+// cacheVolumes: dependency caches live in Docker volumes on Docker Desktop
+// (macOS, Windows), where host directories reach containers through the
+// VM's file sharing; on Linux host directories are native. Override with
+// AHEADLOOP_CACHE_VOLUMES=1 or 0.
+func cacheVolumes() bool {
+	switch os.Getenv("AHEADLOOP_CACHE_VOLUMES") {
+	case "1", "true":
+		return true
+	case "0", "false":
+		return false
+	}
+	return runtime.GOOS != "linux"
 }

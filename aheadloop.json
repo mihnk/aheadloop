@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "project": {"id": "aheadloop", "name": "Aheadloop"},
   "defaults": {
     "image": "golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280",
@@ -8,7 +8,7 @@
     "memory_mb": 2048,
     "network": "none"
   },
-  "concurrency": {"max_parallel": 3},
+  "concurrency": {"max_parallel": 3, "fail_fast": true},
   "snapshot": {"max_total_mb": 256},
   "caches": [
     {"name": "go-build", "path": "/cache/go-build"},
@@ -17,20 +17,25 @@
     {"name": "corepack", "path": "/cache/corepack"}
   ],
   "checks": [
-    {"name": "fmt", "run": ["sh", "-c", "out=$(gofmt -l cmd internal test); test -z \"$out\" || { echo 'gofmt needed:'; echo \"$out\"; exit 1; }"]},
-    {"name": "vet", "run": ["go", "vet", "./..."], "env": {"GOCACHE": "/cache/go-build"}, "caches": ["go-build"]},
-    {"name": "build", "run": ["go", "build", "./..."], "env": {"GOCACHE": "/cache/go-build"}, "caches": ["go-build"]},
+    {"name": "fmt", "run": ["sh", "-c", "out=$(gofmt -l cmd internal test); test -z \"$out\" || { echo 'gofmt needed:'; echo \"$out\"; exit 1; }"],
+     "inputs": ["go.mod", "cmd/", "internal/", "test/"], "reuse": "result"},
+    {"name": "vet", "run": ["go", "vet", "./..."], "env": {"GOCACHE": "/cache/go-build"}, "caches": ["go-build"],
+     "inputs": ["go.mod", "cmd/", "internal/", "test/"]},
+    {"name": "build", "run": ["go", "build", "./..."], "env": {"GOCACHE": "/cache/go-build"}, "caches": ["go-build"],
+     "inputs": ["go.mod", "cmd/", "internal/", "test/"]},
     {"name": "test", "run": ["go", "test", "-short", "./..."],
      "image": "golang:1.27@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666",
-     "env": {"GOCACHE": "/cache/go-build-debian"}, "caches": ["go-build-debian"], "depends_on": ["build"]},
-    {"name": "test-race", "run": ["go", "test", "-race", "-short", "./..."],
-     "image": "golang:1.27@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666",
-     "env": {"GOCACHE": "/cache/go-build-debian", "CGO_ENABLED": "1"}, "caches": ["go-build-debian"],
-     "depends_on": ["test"], "cpus": 4, "memory_mb": 4096, "timeout_seconds": 1200},
+     "env": {"GOCACHE": "/cache/go-build-debian"}, "caches": ["go-build-debian"], "depends_on": ["build"],
+     "inputs": ["go.mod", "cmd/", "internal/", "test/", "LICENSE", "scripts/", "frontend/playwright.config.ts"]},
     {"name": "frontend", "run": ["sh", "-c", "mkdir -p /tmp/bin && corepack enable --install-directory /tmp/bin pnpm && export PATH=/tmp/bin:$PATH && cd frontend && pnpm install --frozen-lockfile --store-dir /cache/pnpm-store && pnpm check"],
      "image": "node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a",
      "env": {"COREPACK_HOME": "/cache/corepack", "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0", "CI": "true"},
-     "caches": ["pnpm-store", "corepack"], "network": "bridge", "cacheable": false,
+     "caches": ["pnpm-store", "corepack"], "network": "bridge", "reuse": "none", "inputs": ["frontend/"],
+     "cpus": 4, "memory_mb": 4096, "timeout_seconds": 1200},
+    {"name": "test-race", "run": ["go", "test", "-race", "-short", "./..."],
+     "image": "golang:1.27@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666",
+     "env": {"GOCACHE": "/cache/go-build-debian", "CGO_ENABLED": "1"}, "caches": ["go-build-debian"],
+     "depends_on": ["test", "vet", "fmt"], "inputs": ["go.mod", "cmd/", "internal/", "test/", "LICENSE", "scripts/", "frontend/playwright.config.ts"],
      "cpus": 4, "memory_mb": 4096, "timeout_seconds": 1200}
   ],
   "ci": {"required": ["fmt", "vet", "build", "test", "test-race", "frontend"]}

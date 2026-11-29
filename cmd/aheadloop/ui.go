@@ -1,12 +1,16 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/mihnk/aheadloop/internal/webui"
 )
@@ -28,7 +32,7 @@ func (c *cli) cmdUI(args []string) error {
 	if *devOrigin != "" && !webui.ValidDevOrigin(*devOrigin) {
 		return fail(exitUsage, "--dev-origin must be http://localhost:PORT or http://127.0.0.1:PORT")
 	}
-	open := openBrowser
+	open := func(link string) error { return openViaFile(c.paths.Run(), link, startBrowser) }
 	if *noOpen {
 		open = nil
 	}
@@ -39,6 +43,7 @@ func (c *cli) cmdUI(args []string) error {
 			if err := open(link); err != nil {
 				fmt.Fprintf(c.out, "could not open a browser (%v); open the link above\n", err)
 			}
+			time.Sleep(openFileGrace) // the browser reads the hand-off file before it is removed
 		}
 		return nil
 	}
@@ -64,13 +69,56 @@ func (c *cli) cmdUI(args []string) error {
 	return nil
 }
 
-func openBrowser(url string) error {
+// openFileGrace is how long a hand-off file exists: long enough for the
+// browser to load it, far shorter than the sign-in code's 2 minutes.
+var openFileGrace = 10 * time.Second
+
+// openViaFile opens the sign-in link without putting it on a command line:
+// other local users can read process arguments (/proc on Linux), and the
+// link carries the one-time sign-in code. The link goes into an owner-only
+// file in the home's run directory (0700) that redirects the browser to it;
+// the browser's command line names only the file, which is removed after
+// openFileGrace.
+func openViaFile(dir, link string, start func(path string) error) error {
+	// Hand-off files a previous run left behind (interrupted within the
+	// grace period) are removed; their codes have expired or soon will.
+	if old, _ := filepath.Glob(filepath.Join(dir, "ui-open-*.html")); len(old) > 0 {
+		for _, p := range old {
+			if fi, err := os.Lstat(p); err == nil && time.Since(fi.ModTime()) > openFileGrace {
+				os.Remove(p)
+			}
+		}
+	}
+	f, err := os.CreateTemp(dir, "ui-open-*.html") // mode 0600
+	if err != nil {
+		return err
+	}
+	js, _ := json.Marshal(link)
+	page := "<!doctype html><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\">" +
+		"<meta http-equiv=\"refresh\" content=\"0;url=" + html.EscapeString(link) + "\"><title>Aheadloop</title>" +
+		"<p>Opening the Aheadloop console…</p><script>location.replace(" + string(js) + ")</script>\n"
+	_, werr := f.WriteString(page)
+	cerr := f.Close()
+	if werr != nil || cerr != nil {
+		os.Remove(f.Name())
+		return errors.Join(werr, cerr)
+	}
+	time.AfterFunc(openFileGrace, func() { os.Remove(f.Name()) })
+	if err := start(f.Name()); err != nil {
+		os.Remove(f.Name())
+		return err
+	}
+	return nil
+}
+
+// startBrowser opens a local file with the platform's opener.
+func startBrowser(path string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("open", url)
+		cmd = exec.Command("open", path)
 	case "linux":
-		cmd = exec.Command("xdg-open", url)
+		cmd = exec.Command("xdg-open", path)
 	default:
 		return errors.New("unsupported platform")
 	}
