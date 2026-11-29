@@ -39,10 +39,10 @@ export const tr: Copy = {
   },
 
   landing: {
-    tag: '0.1.0-alpha.1 · erken alfa · Apache-2.0',
+    tag: '0.1.0-alpha.2 · erken alfa · Apache-2.0',
     title: 'Coding agent’lar için sürekli doğrulama.',
     lede: 'Aheadloop, agent çalışmaya devam ederken projenizin onaylı check’lerini çalışma alanının snapshot’ları üzerinde çalıştırır, hataları agent’a geri bildirir ve agent bitirmeden önce tek bir soruyu yanıtlar: tam olarak bu kod geçti mi?',
-    install: '0.1.0-alpha.1’i kur',
+    install: '0.1.0-alpha.2’i kur',
     github: 'GitHub’da incele',
     facts: [
       'Self-hosted · macOS ve Linux',
@@ -213,7 +213,7 @@ export const tr: Copy = {
     startTitle: 'Makinenizde tek bir projeyle başlayın.',
     startText:
       'macOS veya Linux, Docker; git önerilir. Root yetkisi gerekmez. Windows desteklenmez.',
-    download: '0.1.0-alpha.1’i indir',
+    download: '0.1.0-alpha.2’i indir',
     walkthrough: 'Adım adım kılavuz',
     startSteps: [
       [
@@ -553,7 +553,7 @@ export const tr: Copy = {
     description: 'Aheadloop için gereksinimler, beş komut, aheadloop.json ve CLI referansı.',
     eyebrow: 'Başlarken',
     title: 'Depodan doğrulanmış koda.',
-    lead: 'Aheadloop 0.1.0-alpha.1 bir erken alfa sürümü. macOS ya da Linux arşivini <a href="https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1">sürüm sayfasından</a> indirin, <code>SHA256SUMS</code> ile doğrulayın ve içindeki <code>INSTALL.md</code>’yi izleyin; ya da <a href="https://github.com/mihnk/aheadloop">kaynaktan</a> derleyin. Burada bağımsız mod anlatılıyor; merkezî sunucu, Kubernetes ve CI kurulumları deponun belgelerinde.',
+    lead: 'Aheadloop 0.1.0-alpha.2 bir erken alfa sürümü. macOS ya da Linux arşivini <a href="https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.2">sürüm sayfasından</a> indirin, <code>SHA256SUMS</code> ile doğrulayın ve içindeki <code>INSTALL.md</code>’yi izleyin; ya da <a href="https://github.com/mihnk/aheadloop">kaynaktan</a> derleyin. Burada bağımsız mod anlatılıyor; merkezî sunucu, Kubernetes ve CI kurulumları deponun belgelerinde.',
     reqTitle: 'Gereksinimler',
     req: [
       'macOS ya da Linux',
@@ -608,7 +608,7 @@ export const tr: Copy = {
     description: 'Aheadloop’un bugün yaptıkları, henüz yapmadıkları ve sınırları.',
     eyebrow: 'Yol haritası',
     title: 'Bugün nerede.',
-    lead: 'Aheadloop bir erken alfa (0.1.0-alpha.1): yapılandırma, CLI çıktısı ve saklanan durum alfa sürümleri arasında uyumsuz biçimde değişebilir. Bu sayfa, özellik listesinin dürüst hâli.',
+    lead: 'Aheadloop bir erken alfa (0.1.0-alpha.2): yapılandırma, CLI çıktısı ve saklanan durum alfa sürümleri arasında uyumsuz biçimde değişebilir. Bu sayfa, özellik listesinin dürüst hâli.',
     nowTitle: 'Bugün çalışanlar',
     now: [
       'Yerel servis ve CLI; yalnızca açıkça onaylanmış politika olarak çalışan, doğrulanmış aheadloop.json',
