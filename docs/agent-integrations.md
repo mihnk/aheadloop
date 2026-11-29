@@ -36,8 +36,8 @@ After installing:
 - **Codex:** project hooks load only when the project is trusted in your Codex configuration
   and each hook has been reviewed (`/hooks`). Any change to a hook definition needs another
   review. `aheadloop doctor` reads (never writes) the Codex configuration to report this.
-- **Generic:** any CLI agent that reads `AGENTS.md` follows the inserted instructions
-  (`verify --async`, `verify`, `feedback`, `gate`).
+- **Generic:** a CLI agent that reads `AGENTS.md` can follow the inserted instructions
+  (`verify --async`, `verify`, `feedback`, `gate`). Not exercised with a specific agent.
 
 Installer guarantees (tested):
 
@@ -172,11 +172,23 @@ credential issued with `--allow-approve`; keep such credentials out of agent wor
 
 ## Tested coverage
 
-Integrations were exercised with Claude Code 2.1.329 in non-interactive mode (`claude -p`) and
-Codex CLI 0.167.0-alpha.3.2 (`codex exec`). Session association, change detection, early failure
-feedback, completion blocking and session end were observed with both agents; Claude Code resume
-was observed after the agent process was killed. Not exercised with a real agent: interactive
-(TUI) sessions, Codex resume and subagent tracking (unit tests only). The fixture-driven tests in
+Integrations were exercised with real agents in non-interactive mode only:
+
+- **Claude Code 2.1.329** (`claude -p`), with release `0.1.0-alpha.1`: session association,
+  change detection, early failure feedback that the agent acted on, the completion check allowing
+  a passed gate, and session end. Completion blocking, and resume after the agent process was
+  killed, were observed with earlier development builds.
+- **Codex CLI 0.167.0-alpha.3.2** (`codex exec`), with release `0.1.0-alpha.1`: session
+  association, change detection after shell and `apply_patch` edits, early failure feedback that
+  the agent acted on, the completion check allowing a passed gate, and session end. Completion
+  blocking (a failed gate blocking the stop, then allowing it after the fix) was observed with an
+  earlier development build. These runs used `--dangerously-bypass-hook-trust` for the single
+  invocation; the project trust and `/hooks` review that Codex normally requires were not
+  exercised. In the `workspace-write` sandbox the agent's own `aheadloop` commands could not reach
+  the daemon; the hooks were unaffected.
+
+Not exercised with a real agent: interactive (TUI) sessions, Codex resume and subagent tracking
+(unit tests only). The fixture-driven tests in
 `test/e2e/integrations_test.go` feed recorded payloads to the real binary; they are not provider
 verification. Hook formats change between agent releases: run `aheadloop doctor` after upgrading
 an agent.

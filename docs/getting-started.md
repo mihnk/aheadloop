@@ -39,7 +39,8 @@ aheadloop doctor            # checks Docker, the daemon, the configuration, the 
 ```
 
 `aheadloop init` writes a version 2 [`aheadloop.json`](configuration.md). For a Go module it
-generates `build`, `vet`, `fmt` and `test` checks plus an optional uncached test check; when
+generates required `build`, `vet` and `test` checks, plus optional `fmt` and uncached test
+checks (optional checks are reported but never fail a gate); when
 `go.mod` requires external modules it adds a verified module download (`deps`,
 [artifacts.md](artifacts.md#verified-go-modules)) that the other checks consume offline. For
 anything else it writes one placeholder check that you must edit. Review the file before you
@@ -100,6 +101,11 @@ aheadloop gate                       # passed | failed | pending | unknown for t
 ```
 
 - `verify` without `--async` waits for the required checks and exits 1 if one failed.
+- The first verification checks the repository as it is. If existing code already fails a
+  required check, the gate fails before an agent has changed anything. Fix the problem, or make
+  the check optional (`"required": false`) and approve that with
+  `aheadloop policy approve --allow-weakening`. `init` proposes `fmt` as optional for this
+  reason; make it required once the repository is formatted.
 - `wait` and synchronous `verify` cover required checks; `--all` includes optional ones.
 - Interrupting `wait` (Ctrl-C) ends the wait, not the request.
 - `gate` re-reads every file of the workspace and accepts only evidence that applies to exactly

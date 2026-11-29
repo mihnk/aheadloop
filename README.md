@@ -8,6 +8,12 @@ project's builds, tests and other checks against immutable snapshots of a worksp
 agent keeps working, and answers one question precisely: did this exact code pass the project's
 approved checks?
 
+It is for developers who let coding agents such as Claude Code or Codex change a real codebase
+and want the agent's "done" to mean that the project's own checks passed for exactly that code.
+It helps most when those checks take long enough that running them by hand after each agent turn
+is a chore, or when several agent sessions work at once. If your checks finish in seconds and you
+review every change as the agent makes it, you probably do not need it.
+
 Status: early alpha. The current release is [`0.1.0-alpha.1`](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1). Expect incompatible
 changes between alpha releases ([docs/releasing.md](docs/releasing.md#alpha-stability)).
 
@@ -15,7 +21,7 @@ changes between alpha releases ([docs/releasing.md](docs/releasing.md#alpha-stab
 
 ## The problem
 
-Coding agents spend much of their time blocked on verification: builds, tests, linters, scans.
+Coding agents often wait on verification: builds, tests, linters, scans.
 Running checks earlier and in parallel helps only if the results stay trustworthy. A pass must
 apply to exactly the code that was verified, under the policy the developer approved, in a known
 environment. A result for an earlier edit, a cached shortcut that skipped verification, or a
@@ -132,6 +138,11 @@ aheadloop gate                  # passed | failed | pending | unknown for the wo
 aheadloop ui                    # read-only console at http://127.0.0.1:7420
 ```
 
+The first `verify` checks the repository as it is. If existing code already fails a required
+check, the gate fails before an agent has changed anything: fix the problem, or make the check
+optional (`"required": false`) and approve that with `aheadloop policy approve --allow-weakening`.
+For Go modules, `init` proposes `fmt` as optional for this reason.
+
 Changes to `aheadloop.json` take effect only after `aheadloop policy diff` and
 `aheadloop policy approve`. Full walkthrough: [docs/getting-started.md](docs/getting-started.md).
 Configuration reference: [docs/configuration.md](docs/configuration.md).
@@ -173,6 +184,10 @@ Read [docs/security.md](docs/security.md) before deploying. In short:
   status checks.
 - Result reuse relies on the developer's declaration that an opted-in check is deterministic for
   its identified inputs.
+- No telemetry: Aheadloop sends nothing to its authors or to any third party. Network traffic
+  comes only from what you configure: Docker pulling the pinned images, checks you give
+  `network: bridge` (such as the verified Go module download), and in distributed mode your own
+  server and workers.
 
 Not implemented: short-lived CI credentials from the CI system (for example OIDC), a published
 CI action, pushing images built by checks to registries, persistent dependency caches and

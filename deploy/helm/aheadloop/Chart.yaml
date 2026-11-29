@@ -2,8 +2,8 @@ apiVersion: v2
 name: aheadloop
 description: Aheadloop central server and Kubernetes executor (continuous verification for coding agents)
 type: application
-version: 0.1.0-alpha.1
-appVersion: "0.1.0-alpha.1"
+version: 0.1.0-alpha.2
+appVersion: "0.1.0-alpha.2"
 kubeVersion: ">=1.30.0-0"
 home: https://aheadloop.mihnk.org
 keywords: [verification, ci, agents]

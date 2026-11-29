@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://github.com/mihnk/aheadloop/discussions/categories/q-a
+    about: Ask about installing, configuring or using Aheadloop.
+  - name: Security vulnerability
+    url: https://github.com/mihnk/aheadloop/security/advisories/new
+    about: Report privately; do not open a public issue.
