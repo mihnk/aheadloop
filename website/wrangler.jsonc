@@ -1,10 +1,15 @@
 // Cloudflare Workers static assets: the built site, no Worker code.
-// Workers Builds runs `npm ci && npm run build` in website/, then `wrangler deploy`.
+// Deployed by .github/workflows/website.yml (push to main): `npm ci`,
+// `npm run build`, then `wrangler deploy`. Served only at the custom domain
+// aheadloop.mihnk.org (attached in the Cloudflare dashboard): the workers.dev
+// address and per-version preview URLs are off.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "aheadloop",
   "compatibility_date": "2026-11-01",
   "send_metrics": false,
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./dist",
     // Unknown paths get the nearest 404.html (/tr/404.html under /tr/) with status 404.
