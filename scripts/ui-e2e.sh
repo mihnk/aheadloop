@@ -25,6 +25,22 @@ done
 "$BIN" --home "$H" daemon start --max-parallel 2
 (cd "$TMP/ws-a" && "$BIN" --home "$H" init --project-id go-service --approve)
 (cd "$TMP/ws-b" && "$BIN" --home "$H" init --project-id go-service --approve)
+# init proposes fmt as optional. The test shows persistent result reuse in a
+# session's gate, which lists required checks only, and fmt is the generated
+# check that opts into result reuse: make it required in both workspaces (a
+# strengthening, approved like any policy change).
+for w in a b; do
+  python3 -I - "$TMP/ws-$w/aheadloop.json" <<'EOF'
+import json, sys
+p = sys.argv[1]
+c = json.load(open(p))
+for ch in c["checks"]:
+    if ch["name"] == "fmt":
+        ch.pop("required")
+json.dump(c, open(p, "w"), indent=2)
+EOF
+done
+(cd "$TMP/ws-a" && "$BIN" --home "$H" policy approve --yes --actor e2e --note "fmt required for the reuse test")
 "$BIN" --home "$H" ui --no-open --port 0 >"$TMP/ui.out" 2>"$TMP/ui.err" &
 UIPID=$!
 for _ in $(seq 1 50); do grep -q '#login=' "$TMP/ui.out" 2>/dev/null && break; sleep 0.1; done
