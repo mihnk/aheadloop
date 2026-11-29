@@ -87,7 +87,8 @@ npm run dev
 touches `website/` (or a manual run on `main`), the build job checks and builds
 `dist/`, and the deploy job uploads exactly that `dist/` with `npx wrangler
 deploy` to the Cloudflare Worker `aheadloop` (static assets, no Worker code;
-`wrangler.jsonc`). Pull requests are checked, never deployed.
+`wrangler.jsonc`). Pull requests are checked, never deployed. Until the secret exists the deploy
+job only warns that nothing was deployed.
 
 | Setting                          | Value                                          |
 | -------------------------------- | ---------------------------------------------- |
