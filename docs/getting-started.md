@@ -11,9 +11,9 @@ one local daemon, checks executed in Docker.
 - git (recommended). In a git work tree, snapshots follow `.gitignore`.
 - To build the embedded web console: Node.js 22 and pnpm (enabled with `corepack enable`).
 
-There are no published releases or packages yet. Build from source, or build the release
-archives yourself ([releasing.md](releasing.md)); each archive's `INSTALL.md` covers checksum
-verification, installation without root, upgrade and uninstall.
+Release archives are on the [release page](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1); each archive's `INSTALL.md` covers checksum
+verification, installation without root, upgrade and uninstall. This guide builds from source
+instead.
 
 ## Build
 

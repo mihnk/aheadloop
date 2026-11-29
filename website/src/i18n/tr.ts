@@ -16,7 +16,7 @@ export const tr: Copy = {
     start: 'Başlarken',
     roadmap: 'Yol haritası',
     lang: 'Dil',
-    status: 'Yayın öncesi',
+    status: 'Erken alfa',
   },
   tags: {
     illustrative: 'Temsilî',
@@ -28,7 +28,7 @@ export const tr: Copy = {
     tagline: 'Kodlama ajanları için sürekli doğrulama.',
     product: 'Ürün',
     project: 'Proje',
-    note: 'Bir mihnk projesi. Yayın öncesi; kaynak kod henüz açık değil.',
+    note: 'Bir mihnk projesi. Erken alfa 0.1.0-alpha.1; kaynak kod GitHub’da, Apache License 2.0 ile.',
   },
 
   home: {
@@ -37,7 +37,7 @@ export const tr: Copy = {
     lead: 'Ajanlar çalışırken kodu doğrulayın, yürütmeyi paylaşılan altyapıda koordine edin ve güvenilir doğrulama kanıtını CI’a taşıyın. Aheadloop, ajanın her değişikliğinde derlemeyi, testleri ve linter’ları kendi makinenizde ya da yönettiğiniz worker’larda çalıştırır; ajan hâlâ çalışırken neyin bozulduğunu söyler ve ajan “bitti” demeden önce teslim edilecek kodun tam kendisini bir kez daha kontrol eder.',
     ctaStart: 'Başlarken',
     ctaEvidence: 'Kanıtları gör',
-    meta: 'Kendi altyapınızda · Claude Code, Codex ve her CLI ajanıyla · yayın öncesi',
+    meta: 'Kendi altyapınızda · Claude Code, Codex ve her CLI ajanıyla · erken alfa',
 
     loopsTitle: 'İki döngü',
     loopsCaption:
@@ -388,14 +388,14 @@ export const tr: Copy = {
     description: 'Aheadloop için gereksinimler, beş komut, aheadloop.json ve CLI referansı.',
     eyebrow: 'Başlarken',
     title: 'Depodan doğrulanmış koda.',
-    lead: 'Kaynak kod henüz açık değil. Açıldığında bağımsız mod böyle çalışacak; merkezî sunucu, Kubernetes ve CI kurulumları deponun belgelerinde anlatılıyor.',
+    lead: 'Aheadloop 0.1.0-alpha.1 bir erken alfa sürümü. macOS ya da Linux arşivini <a href="https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1">sürüm sayfasından</a> indirin, <code>SHA256SUMS</code> ile doğrulayın ve içindeki <code>INSTALL.md</code>’yi izleyin; ya da <a href="https://github.com/mihnk/aheadloop">kaynaktan</a> derleyin. Burada bağımsız mod anlatılıyor; merkezî sunucu, Kubernetes ve CI kurulumları deponun belgelerinde.',
     reqTitle: 'Gereksinimler',
     req: [
       'macOS ya da Linux',
       'Çalışan Docker Engine ya da Docker Desktop',
-      'Derlemek için Go 1.27 ya da üstü',
+      'Go 1.27 ya da üstü, yalnızca kaynaktan derlemek için',
       'git (önerilir; görüntüler o zaman .gitignore’a uyar)',
-      'Node.js 22 ve pnpm, yalnızca gömülü web konsolunu derlemek için',
+      'Node.js 22 ve pnpm, yalnızca gömülü web konsolunu kaynaktan derlemek için',
     ],
     stepsTitle: 'Beş komut',
     steps: [
@@ -443,7 +443,7 @@ export const tr: Copy = {
     description: 'Aheadloop’un bugün yaptıkları, henüz yapmadıkları ve sınırları.',
     eyebrow: 'Yol haritası',
     title: 'Bugün nerede.',
-    lead: 'Aheadloop yayın öncesi aşamada; henüz yayımlanmış bir sürüm yok. Bu sayfa, özellik listesinin dürüst hâli.',
+    lead: 'Aheadloop bir erken alfa (0.1.0-alpha.1): yapılandırma, CLI çıktısı ve saklanan durum alfa sürümleri arasında uyumsuz biçimde değişebilir. Bu sayfa, özellik listesinin dürüst hâli.',
     nowTitle: 'Bugün çalışanlar',
     now: [
       'Yerel servis ve CLI; yalnızca açıkça onaylanmış politika olarak çalışan, doğrulanmış aheadloop.json',
@@ -460,7 +460,6 @@ export const tr: Copy = {
     ],
     notTitle: 'Henüz yok',
     not: [
-      'Yayımlanmış sürümler ya da paketler',
       'CI sisteminden gelen kısa ömürlü kimlik bilgileri (ör. OIDC)',
       'Yayımlanmış bir CI action’ı ya da GitHub Checks API entegrasyonu',
       'Birden fazla sunucu kopyası; yüksek erişilebilirlik',
@@ -475,7 +474,7 @@ export const tr: Copy = {
       'Kapı tek bir görüntü için kanıttır; dal korumasının ya da zorunlu durum kontrollerinin yerini tutmaz.',
       'Sonuç yeniden kullanımı, isteğe bağlı bir kontrolün girdileri için deterministik olduğu beyanınıza dayanır.',
       'Kubernetes yalnızca yerel bir kind kümesinde test edildi; GitLab CI ve Jenkins örnekleri bu sistemlerde doğrulanmadı.',
-      'Kaynak kod henüz açık değil; Apache License 2.0.',
+      'Erken alfa: erişilebilirlik ya da destek taahhüdü yok; Apache License 2.0.',
     ],
   },
 

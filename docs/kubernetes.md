@@ -25,9 +25,10 @@ the tested cluster is not claimed.
 - A StorageClass. The default access mode is `ReadWriteOncePod`; for drivers without it set
   `server.persistence.accessMode=ReadWriteOnce` (the server's state lock still enforces one
   writer).
-- The Aheadloop image in a registry the nodes can pull from, referenced **by digest**. No image is
-  published by this project yet. Build it with the release script and push it to your own
-  registry ([releasing.md](releasing.md)); the push is by digest and fails unless the pushed
+- The Aheadloop image in a registry the nodes can pull from, referenced **by digest**. The release
+  image is `ghcr.io/mihnk/aheadloop:0.1.0-alpha.1@sha256:367f5c8545ad6ff2e160bf15dbdc39049819f7796dc8fe224fe46554fc2f72d0` (linux/amd64, linux/arm64; signed, with
+  build provenance: see the release page). To build and push your own instead, use the release
+  script ([releasing.md](releasing.md)); the push is by digest and fails unless the pushed
   index is the one built:
 
   ```bash
@@ -81,7 +82,7 @@ kubectl -n aheadloop create secret generic aheadloop-pki --from-file=... --dry-r
 
 ```yaml
 # values.yaml (example)
-image: {repository: REGISTRY/aheadloop, tag: 0.1.0-alpha.1, digest: "sha256:..."}
+image: {repository: ghcr.io/mihnk/aheadloop, tag: 0.1.0-alpha.1, digest: "sha256:367f5c8545ad6ff2e160bf15dbdc39049819f7796dc8fe224fe46554fc2f72d0"}
 server:
   pkiSecret: aheadloop-pki
   persistence: {storageClass: "", size: 50Gi}

@@ -8,9 +8,8 @@ project's builds, tests and other checks against immutable snapshots of a worksp
 agent keeps working, and answers one question precisely: did this exact code pass the project's
 approved checks?
 
-Status: early alpha. The first release, `0.1.0-alpha.1`, is in preparation and has not been
-published; build from source. Expect incompatible changes between alpha releases
-([docs/releasing.md](docs/releasing.md#alpha-stability)).
+Status: early alpha. The current release is [`0.1.0-alpha.1`](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1). Expect incompatible
+changes between alpha releases ([docs/releasing.md](docs/releasing.md#alpha-stability)).
 
 ![The console: a CI request with a server-verified commit, reused and fresh checks](docs/images/console-ci-request.png)
 
@@ -70,6 +69,24 @@ check an agent quietly weakened must never make unverified code look verified.
 - CI: `aheadloop ci verify` verifies a checked-out Git commit under the project's CI gate and
   reuses development results only where that is provably safe.
 
+## Install a release
+
+Download the archive for your platform (`linux_amd64`, `linux_arm64`, `darwin_arm64`,
+`darwin_amd64`) and `SHA256SUMS` from the [release page](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1), check it, and follow the
+`INSTALL.md` inside. No root privileges are needed.
+
+```bash
+shasum -a 256 --check --ignore-missing SHA256SUMS     # Linux: sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf aheadloop_0.1.0-alpha.1_darwin_arm64.tar.gz
+install -m 0755 aheadloop_0.1.0-alpha.1_darwin_arm64/aheadloop ~/.local/bin/aheadloop
+aheadloop version
+```
+
+The archives, the Helm chart and the container image carry GitHub build provenance
+(`gh attestation verify <file> -R mihnk/aheadloop`). The image
+`ghcr.io/mihnk/aheadloop:0.1.0-alpha.1` (`@sha256:367f5c8545ad6ff2e160bf15dbdc39049819f7796dc8fe224fe46554fc2f72d0`) is also signed with cosign. The release page
+lists the verification commands.
+
 ## Install from source
 
 Requirements: macOS or Linux, Go 1.27 or later, Docker (to execute checks), git (recommended).
@@ -86,17 +103,16 @@ Agent hooks call the binary by absolute path, so install it somewhere stable fir
 `aheadloop version` shows the version, whether it is a release or a development build, and the
 source commit.
 
-Release archives (Linux and macOS, amd64 and arm64), the container image and the Helm chart are
-built with `make release-candidate` and `make release-image-candidate`; each archive contains
-`INSTALL.md` with checksum verification, upgrade and uninstall steps. See
-[docs/releasing.md](docs/releasing.md).
+To build release archives, the container image and the Helm chart yourself, run
+`make release-candidate` and `make release-image-candidate` ([docs/releasing.md](docs/releasing.md)).
 
 Tested platforms:
 
 - **macOS arm64:** native.
 - **Linux arm64:** binary and image, in containers on macOS.
-- **Linux amd64 and macOS amd64:** cross-compiled. The amd64 binaries ran only under emulation
-  (version and notices checks).
+- **Linux amd64:** the release archive, installed and run on a GitHub-hosted runner (a virtual
+  machine).
+- **macOS amd64:** cross-compiled; version and notices checks under Rosetta 2 only.
 
 Windows is not supported.
 

@@ -10,8 +10,8 @@
  * No numbers whose evidence is not in the repository, no milestone ids, no
  * internal strategy, no competitor names, no private paths. Limits come from
  * the docs; "Not yet" lists only what the docs say is unsupported. The
- * licence is Apache-2.0 (../LICENSE). No download, install or repository link
- * until the source is public. Every figure says whether it is illustrative or tested. Product,
+ * licence is Apache-2.0 (../LICENSE). Download and install links point only
+ * at the published release and the public repository. Every figure says whether it is illustrative or tested. Product,
  * agent and tool names and CLI text are not translated. Strings may contain
  * trusted markup (`<b>`, `<code>`, `<br />`) only where a view renders them
  * with set:html.
@@ -31,7 +31,7 @@ export const en = {
     start: 'Get started',
     roadmap: 'Roadmap',
     lang: 'Language',
-    status: 'Pre-release',
+    status: 'Early alpha',
   },
   tags: {
     illustrative: 'Illustrative',
@@ -43,7 +43,7 @@ export const en = {
     tagline: 'Continuous verification for coding agents.',
     product: 'Product',
     project: 'Project',
-    note: 'A mihnk project. Pre-release; source not public yet.',
+    note: 'A mihnk project. Early alpha 0.1.0-alpha.1; source on GitHub under the Apache License 2.0.',
   },
 
   home: {
@@ -52,7 +52,7 @@ export const en = {
     lead: 'Verify code while agents work, coordinate execution across shared infrastructure, and carry trusted verification evidence into CI. Aheadloop runs your build, tests and linters on every change an agent makes, on your own machine or on workers you run, tells the agent what broke while it is still working, and checks the exact code once more before it says it is done.',
     ctaStart: 'Get started',
     ctaEvidence: 'See the evidence',
-    meta: 'Self-hosted · works with Claude Code, Codex and any CLI agent · pre-release',
+    meta: 'Self-hosted · works with Claude Code, Codex and any CLI agent · early alpha',
 
     loopsTitle: 'Two loops',
     loopsCaption:
@@ -403,14 +403,14 @@ export const en = {
     description: 'Requirements, five commands, aheadloop.json and the CLI reference for Aheadloop.',
     eyebrow: 'Get started',
     title: 'From repository to verified.',
-    lead: 'The source is not public yet. This is how standalone mode works once it is; the central server, Kubernetes and CI setups are described in the repository’s documentation.',
+    lead: 'Aheadloop 0.1.0-alpha.1 is an early alpha. Download the archive for macOS or Linux from the <a href="https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1">release page</a>, check it against <code>SHA256SUMS</code> and follow its <code>INSTALL.md</code>, or build from <a href="https://github.com/mihnk/aheadloop">source</a>. This is standalone mode; the central server, Kubernetes and CI setups are described in the repository’s documentation.',
     reqTitle: 'Requirements',
     req: [
       'macOS or Linux',
       'Docker Engine or Docker Desktop, running',
-      'Go 1.27 or newer, to build',
+      'Go 1.27 or newer, only to build from source',
       'git (recommended; snapshots then follow .gitignore)',
-      'Node.js 22 and pnpm, only to build the embedded web console',
+      'Node.js 22 and pnpm, only to build the embedded web console from source',
     ],
     stepsTitle: 'Five commands',
     steps: [
@@ -458,7 +458,7 @@ export const en = {
     description: 'What Aheadloop does today, what it does not do yet, and its limits.',
     eyebrow: 'Roadmap',
     title: 'Where it stands.',
-    lead: 'Aheadloop is pre-release, with no published releases yet. This page is the honest version of the feature list.',
+    lead: 'Aheadloop is an early alpha (0.1.0-alpha.1): configuration, CLI output and stored state may change incompatibly between alpha releases. This page is the honest version of the feature list.',
     nowTitle: 'Works today',
     now: [
       'Local daemon and CLI; validated aheadloop.json that runs only as an explicitly approved policy',
@@ -475,7 +475,6 @@ export const en = {
     ],
     notTitle: 'Not yet',
     not: [
-      'Published releases or packages',
       'Short-lived CI credentials from the CI system, such as OIDC',
       'A published CI action or GitHub Checks API integration',
       'More than one server replica; high availability',
@@ -490,7 +489,7 @@ export const en = {
       'A gate is evidence for one snapshot; it does not replace branch protection or required status checks.',
       'Result reuse relies on your declaration that an opted-in check is deterministic for its inputs.',
       'Kubernetes is tested on a local kind cluster only; the GitLab CI and Jenkins examples are not validated on those systems.',
-      'Source not public yet; Apache License 2.0.',
+      'Early alpha: no availability or support commitment; Apache License 2.0.',
     ],
   },
 

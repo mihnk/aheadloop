@@ -1,8 +1,7 @@
 # Releases
 
 How Aheadloop versions are numbered, how release artifacts are built and verified, and how a
-release is published. No release has been published yet; the first planned version is
-`0.1.0-alpha.1`.
+release is published. The current release is [`0.1.0-alpha.1`](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1).
 
 ## Versions
 

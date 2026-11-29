@@ -25,8 +25,9 @@ The two are independent: they share the mark and the colour tokens, no code.
   `docs/kubernetes.md` are not softened. Statements about where code runs say
   which mode they apply to (standalone or distributed).
 - Agent versions appear only as `docs/agent-integrations.md` states them.
-- The licence is Apache-2.0 (`../LICENSE`). "Pre-release" stays until there is a
-  release. No download, install or GitHub link until the repository is public.
+- The licence is Apache-2.0 (`../LICENSE`). The site calls the product an early
+  alpha. Download and install links point only at the published release and the
+  public repository.
 - Product, agent and tool names and CLI text are not translated. `tr.ts` is an
   accurate, natural translation of the final English copy.
 
