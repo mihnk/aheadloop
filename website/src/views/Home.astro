@@ -1,118 +1,324 @@
 ---
 import Base from '../layouts/Base.astro';
-import Figure from '../components/Figure.astro';
 import Loops from '../components/Loops.astro';
+import Mark from '../components/Mark.astro';
 import { getCopy, type Locale } from '../i18n/ui';
-import { localizePath } from '../i18n/utils';
 
 interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
 const c = getCopy(locale);
-const h = c.home;
-const L = (p: string) => localizePath(p, locale);
+const h = c.landing;
+const docs = (f: string) => `https://github.com/mihnk/aheadloop/blob/main/docs/${f}`;
+const release = 'https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1';
+const pad = (i: number) => String(i + 1).padStart(2, '0');
+// Code blocks: a line starting with "$ " gets a prompt, "# " is a comment.
+// Built as escaped HTML so no template whitespace ends up inside <pre>.
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const code = (lines: string[]) =>
+  lines
+    .map((l) =>
+      l.startsWith('$ ')
+        ? `<span class="l-p">$ </span>${esc(l.slice(2))}`
+        : l.startsWith('#')
+          ? `<span class="l-c">${esc(l)}</span>`
+          : esc(l),
+    )
+    .join('\n');
 ---
 
-<Base locale={locale} path="" title={c.meta.title} description={c.meta.description}>
-  <section class="hero">
-    <span class="eyebrow">{h.eyebrow}</span>
-    <h1 set:html={h.title} />
-    <p class="lead">{h.lead}</p>
-    <div class="ctas">
-      <a class="btn btn-primary" href={L('start')}>
-        {h.ctaStart}
-      </a>
-      <a class="btn" href={L('evidence')}>
-        {h.ctaEvidence} <span aria-hidden="true">→</span>
-      </a>
-    </div>
-    <p class="meta">{h.meta}</p>
-  </section>
-
-  <section class="block">
-    <Figure locale={locale} n={1} title={h.loopsTitle} tag="illustrative" caption={h.loopsCaption}>
-      <Loops locale={locale} />
-    </Figure>
-  </section>
-
-  <section class="block">
-    <span class="eyebrow">{h.diffEyebrow}</span>
-    <h2>{h.diffTitle}</h2>
-    <div class="diff" role="table">
-      <div class="diff-row diff-head" role="row">
-        {h.diffCols.map((col) => (
-          <span role="columnheader">{col}</span>
-        ))}
+<Base locale={locale} path="" title={c.meta.title} description={c.meta.description} bare>
+  <div class="l-root">
+    <section class="l-wrap l-hero" aria-labelledby="h1" id="top">
+      <div class="l-hero-copy">
+        <span class="l-tag">{h.tag}</span>
+        <h1 id="h1">{h.title}</h1>
+        <p class="l-lede">{h.lede}</p>
+        <div class="l-ctas">
+          <a class="l-btn l-primary" href="#start">
+            {h.install}
+          </a>
+          <a class="l-btn" href="https://github.com/mihnk/aheadloop">
+            {h.github}
+          </a>
+        </div>
+        <div class="l-facts">
+          {h.facts.map((f) => (
+            <span>{f}</span>
+          ))}
+        </div>
       </div>
-      {h.diffRows.map(([k, a, b]) => (
-        <div class="diff-row" role="row">
-          <span role="rowheader">{k}</span>
-          <span role="cell">{a}</span>
-          <span role="cell" class="ours">
-            {b}
+      <figure style="margin:0">
+        <div class="l-player">
+          <video
+            controls
+            preload="none"
+            playsinline
+            poster="/media/poster-failure.jpg"
+            src="/media/aheadloop-demo.mp4"
+            aria-label={h.video}
+            data-demo
+          >
+            <track
+              kind="captions"
+              srclang="en"
+              label={h.captions}
+              src="/media/aheadloop-demo.en.vtt"
+              default
+            />
+          </video>
+          <span class="l-badge">
+            <i></i>
+            {h.badge}
+          </span>
+          <span class="l-play" data-play-overlay>
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 5v14l11-7z" fill="#e9e9e7"></path>
+            </svg>
           </span>
         </div>
-      ))}
-    </div>
-    <p class="note">{h.diffNote}</p>
-  </section>
+        <ol class="l-chapters" aria-label={h.chaptersLabel}>
+          {h.chapters.map(([s, time, label]) => (
+            <li>
+              <button type="button" data-seek={s}>
+                <span>{time}</span>
+                {label}
+              </button>
+            </li>
+          ))}
+        </ol>
+        <figcaption>{h.fig1}</figcaption>
+      </figure>
+    </section>
 
-  <section class="block">
-    <span class="eyebrow">{h.pillarsEyebrow}</span>
-    <div class="pillars">
-      {h.pillars.map((p, i) => (
-        <div class="pillar">
-          <span class="num">{String(i + 1).padStart(2, '0')}</span>
-          <h3>{p.title}</h3>
-          <p>{p.text}</p>
+    <section class="l-s" id="problem" aria-labelledby="p-h">
+      <div class="l-wrap">
+        <div class="l-shead">
+          <span class="l-tag">{h.problemTag}</span>
+          <h2 class="l-h2" id="p-h">
+            {h.problemTitle}
+          </h2>
         </div>
-      ))}
-    </div>
-  </section>
-
-  <section class="block">
-    <span class="eyebrow">{h.evidenceEyebrow}</span>
-    <h2>{h.evidenceTitle}</h2>
-    <div class="stats">
-      {h.evidence.map((e) => (
-        <div class="stat">
-          <span class={`tag tag-${e.tag}`}>{c.tags[e.tag as 'observed' | 'tested']}</span>
-          <strong>{e.value}</strong>
-          <p>{e.label}</p>
-          <small>{e.source}</small>
+        <div class="l-notes">
+          {h.notes.map(([title, text], i) => (
+            <div class="l-note">
+              <span class="l-num">
+                <b>{pad(i)}</b>
+              </span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </div>
+          ))}
         </div>
-      ))}
-    </div>
-    <a class="more" href={L('evidence')}>
-      {h.evidenceLink} →
-    </a>
-  </section>
+        <div class="l-pq">
+          <blockquote>{h.quote}</blockquote>
+          <p class="l-muted">{h.aside}</p>
+        </div>
+      </div>
+    </section>
 
-  <section class="block">
-    <span class="eyebrow">{h.agentsEyebrow}</span>
-    <h2>{h.agentsTitle}</h2>
-    <div class="agent-row">
-      {h.agents.map((a) => (
-        <div class="agent">
-          <div class="agent-top">
-            <h3>{a.name}</h3>
-            <span>{a.how}</span>
+    <section class="l-s" id="how" aria-labelledby="h-h">
+      <div class="l-wrap">
+        <div class="l-shead">
+          <span class="l-tag">{h.howTag}</span>
+          <h2 class="l-h2" id="h-h">
+            {h.howTitle}
+          </h2>
+          <p class="l-lede">{h.howLede}</p>
+        </div>
+        <div class="l-how">
+          <figure class="l-fig-rings" style="margin:0">
+            <Loops locale={locale} />
+            <figcaption>{h.fig2}</figcaption>
+          </figure>
+          <ol class="l-steps">
+            {h.steps.map((s, i) => (
+              <li class="l-step">
+                <div class="l-row">
+                  <span class="l-num">
+                    <b>{pad(i)}</b>
+                  </span>
+                  <h3>{s.title}</h3>
+                  <span class:list={['l-chip', s.kind && `l-${s.kind}`]}>
+                    {s.kind && <i />}
+                    {s.chip}
+                  </span>
+                </div>
+                <p set:html={s.text} />
+                <div class="l-proof">
+                  <a href={`/media/${s.img}`}>
+                    <img
+                      class="l-shot"
+                      src={`/media/${s.img}`}
+                      width={s.w}
+                      height={s.h}
+                      alt={s.cap}
+                      loading="lazy"
+                    />
+                  </a>
+                  <span class="l-cap">{s.cap}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div class="l-identity">
+          <div class="l-shead" style="margin:0">
+            <span class="l-tag">{h.idTag}</span>
+            <h3 style="font-size:34px;line-height:1.05;letter-spacing:-.02em">{h.idTitle}</h3>
+            <p class="l-muted" set:html={h.idText} />
           </div>
-          <code class="cmd">{a.cmd}</code>
+          <ul class="l-idlist">
+            {h.identity.map((x, i) => (
+              <li>
+                <span>{pad(i)}</span>
+                {x}
+              </li>
+            ))}
+          </ul>
         </div>
-      ))}
-    </div>
-    <a class="more" href={L('agents')}>
-      {h.agentsLink} →
-    </a>
-  </section>
+      </div>
+    </section>
 
-  <section class="closing">
-    <h2>{h.closingTitle}</h2>
-    <p>{h.closingText}</p>
-    <a class="btn btn-primary" href={L('start')}>
-      {h.ctaStart}
-    </a>
-  </section>
+    <section class="l-s" id="use" aria-labelledby="u-h">
+      <div class="l-wrap">
+        <div class="l-shead">
+          <span class="l-tag">{h.useTag}</span>
+          <h2 class="l-h2" id="u-h">
+            {h.useTitle}
+          </h2>
+          <p class="l-lede">{h.useLede}</p>
+        </div>
+        <figure style="margin:0">
+          <div class="l-map" role="img" aria-label={h.mapLabel}>
+            <div class="l-col">
+              <span class="l-cap">{h.from}</span>
+              {h.fromNodes.map(([n, how]) => (
+                <div class="l-node">
+                  {n}
+                  <em>{how}</em>
+                </div>
+              ))}
+            </div>
+            <div class="l-wire" aria-hidden="true"></div>
+            <div class="l-engine">
+              <h3>
+                <Mark size={20} />
+                aheadloop
+              </h3>
+              <ul>
+                {h.engine.map(([a, b]) => (
+                  <li>
+                    {a}
+                    <em>{b}</em>
+                  </li>
+                ))}
+              </ul>
+              <span class="l-cap">{h.engineCap}</span>
+            </div>
+            <div class="l-wire" aria-hidden="true"></div>
+            <div class="l-col">
+              <span class="l-cap">{h.runOn}</span>
+              {h.runNodes.map(([n, how]) => (
+                <div class="l-node">
+                  {n}
+                  <em>{how}</em>
+                </div>
+              ))}
+            </div>
+          </div>
+          <figcaption style="margin-top:12px">{h.fig3}</figcaption>
+        </figure>
+        <div class="l-modes">
+          {h.modes.map((m) => (
+            <div class="l-mode">
+              <span class="l-who">{m.who}</span>
+              <h3>{m.title}</h3>
+              <p>{m.text}</p>
+              <pre class="l-code" set:html={code(m.code)} />
+              <span class="l-more">
+                {m.links.map(([label, f], i) => (
+                  <>
+                    {i > 0 && '  '}
+                    <a href={docs(f)}>{label}</a>
+                  </>
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="l-s" id="start" aria-labelledby="s-h">
+      <div class="l-wrap l-start">
+        <div class="l-shead" style="margin:0">
+          <span class="l-tag">{h.startTag}</span>
+          <h2 class="l-h2" id="s-h">
+            {h.startTitle}
+          </h2>
+          <p class="l-muted">{h.startText}</p>
+          <div class="l-ctas">
+            <a class="l-btn l-primary" href={release}>
+              {h.download}
+            </a>
+            <a class="l-btn" href={docs('getting-started.md')}>
+              {h.walkthrough}
+            </a>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <ol class="l-ol">
+            {h.startSteps.map(([b, p], i) => (
+              <li>
+                <span>{pad(i)}</span>
+                <div>
+                  <b>{b}</b>
+                  <p set:html={p} />
+                </div>
+              </li>
+            ))}
+          </ol>
+          <pre class="l-code" set:html={code(h.quick)} />
+        </div>
+      </div>
+    </section>
+
+    <section class="l-s" id="limits" aria-labelledby="l-h">
+      <div class="l-wrap l-limits">
+        <div class="l-shead" style="margin:0">
+          <span class="l-tag">{h.limitsTag}</span>
+          <h2 class="l-h2" id="l-h" style="font-size:44px">
+            {h.limitsTitle}
+          </h2>
+          <a href={docs('security.md')}>{h.limitsLink}</a>
+        </div>
+        <ul class="l-lim">
+          {h.limits.map((x) => (
+            <li>
+              <span>{x}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var v = document.querySelector('video[data-demo]');
+      var o = document.querySelector('[data-play-overlay]');
+      if (!v) return;
+      v.addEventListener('play', function () {
+        if (o) o.hidden = true;
+      });
+      document.querySelectorAll('[data-seek]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          v.currentTime = +b.getAttribute('data-seek');
+          v.play();
+        });
+      });
+    })();
+  </script>
 </Base>

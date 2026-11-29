@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:09.000
+Real recording of the published Aheadloop alpha. Controlled demo: one bug was planted in libs/money before the agent started.
+
+2
+00:00:09.000 --> 00:00:16.100
+Claude Code gets a task: add Refund() in services/billing, with a test. Aheadloop's hooks are installed.
+
+3
+00:00:16.100 --> 00:00:23.100
+The agent reads and edits files. Aheadloop snapshots the workspace and runs the approved checks in Docker, in the background.
+
+4
+00:00:23.100 --> 00:00:33.600
+Required check test-money fails: the planted bug. Aheadloop reports it to the agent while the agent keeps working.
+
+5
+00:00:33.600 --> 00:00:41.100
+It fails again on a snapshot from before the fix. The agent fixes the bug in libs/money.
+
+6
+00:00:41.100 --> 00:00:47.200
+The agent runs aheadloop verify --session. It blocks until the exact current content is verified.
+
+7
+00:00:47.200 --> 00:00:51.200
+All four required checks pass for snapshot 3914fabe2641.
+
+8
+00:00:51.200 --> 00:00:55.500
+When the agent stops, the gate is evaluated on the final workspace: VERIFIED.
+
+9
+00:00:55.500 --> 00:01:04.500
+Result: gate passed for snapshot 3914fabe2641. Aheadloop does not replace CI or code review.

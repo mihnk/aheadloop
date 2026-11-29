@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import Figure from '../components/Figure.astro';
 import PageHead from '../components/PageHead.astro';
 import Story from '../components/Story.astro';
+import Mark from '../components/Mark.astro';
 import { getCopy, type Locale } from '../i18n/ui';
 
 interface Props {
@@ -11,7 +12,12 @@ interface Props {
 const { locale } = Astro.props;
 const c = getCopy(locale);
 const p = c.product;
-const a = p.arch;
+const ap = p.archPanels;
+const s1 = ap.standalone;
+const s2 = ap.team;
+const s3 = ap.kube;
+const s4 = ap.ci;
+const docs = (f: string) => `https://github.com/mihnk/aheadloop/blob/main/docs/${f}`;
 const feedback = `{
   "schema": "aheadloop.feedback/v1",
   "result": "failed",
@@ -49,46 +55,282 @@ const feedback = `{
   </section>
 
   <section class="block">
-    <Figure locale={locale} n={3} title={p.archTitle} tag="illustrative" caption={p.archCaption}>
-      <div class="arch">
-        <span class="arch-machine">{a.machine}</span>
-        <div class="arch-grid">
-          <div class="box" style="grid-area: agents">
-            <b>{a.agents}</b>
-            <small>{a.agentsSub}</small>
+    <div class="l-root" style="background:transparent">
+      <div class="l-arch-head">
+        <div class="l-shead" style="margin:0">
+          <span class="l-tag">{p.archTag}</span>
+          <h2 class="l-h2" style="max-width:20ch">
+            {p.archTitle}
+          </h2>
+        </div>
+        <p class="l-muted" style="max-width:44ch;font-size:15px">
+          {p.archNote}
+        </p>
+      </div>
+      <div class="l-grid4 l-one">
+        <div class="l-panel">
+          <div class="l-ph">
+            <span class="l-num">
+              <b>01</b>
+            </span>
+            <h3>{s1.title}</h3>
+            <span class="l-who">{s1.who}</span>
           </div>
-          <div class="link" style="grid-area: l1">
-            <span>{a.hooks}</span>
+          <div class="l-zone">
+            <span class="l-zl">{s1.zone}</span>
+            <div class="l-flow">
+              <div class="l-b">
+                {s1.agent[0]}
+                <small>{s1.agent[1]}</small>
+              </div>
+              <div class="l-ar">
+                <span>{s1.toDaemon}</span>
+                <span class="l-h"></span>
+              </div>
+              <div class="l-b l-core">
+                <b>
+                  <Mark size={20} />
+                  {s1.daemon[0]}
+                </b>
+                <small>{s1.daemon[1]}</small>
+              </div>
+              <div class="l-ar">
+                <span>{s1.runs}</span>
+                <span class="l-h"></span>
+              </div>
+              <div class="l-b">
+                {s1.docker[0]}
+                <small>{s1.docker[1]}</small>
+              </div>
+            </div>
+            <div class="l-ar l-d">
+              <span class="l-h"></span>
+              <span>{s1.serves}</span>
+            </div>
+            <div class="l-flow">
+              <div class="l-b">
+                {s1.ui[0]}
+                <small>{s1.ui[1]}</small>
+              </div>
+            </div>
           </div>
-          <div class="box core" style="grid-area: daemon">
-            <b>{a.daemon}</b>
-            <small>{a.daemonSub}</small>
-            <em>{a.socket}</em>
+          <ul class="l-pn">
+            {s1.notes.map((n, i) => (
+              <li class:list={[{ 'l-k': i === 0 }]}>
+                <span>{n}</span>
+              </li>
+            ))}
+          </ul>
+          <a href={docs('getting-started.md')} style="font-size:14px">
+            getting-started.md →
+          </a>
+        </div>
+        <div class="l-panel">
+          <div class="l-ph">
+            <span class="l-num">
+              <b>02</b>
+            </span>
+            <h3>{s2.title}</h3>
+            <span class="l-who">{s2.who}</span>
           </div>
-          <div class="link" style="grid-area: l2">
-            <span></span>
+          <div class="l-flow">
+            <div class="l-zone" style="flex:1 1 0;min-width:0">
+              <span class="l-zl">{s2.clients}</span>
+              <div class="l-stack">
+                <div class="l-b">
+                  {s2.client[0]}
+                  <small>{s2.client[1]}</small>
+                </div>
+                <div class="l-b">
+                  {s2.client[0]}
+                  <small>{s2.client[1]}</small>
+                </div>
+              </div>
+            </div>
+            <div class="l-ar">
+              <span>{s2.mtls}</span>
+              <span class="l-h"></span>
+            </div>
+            <div class="l-zone" style="flex:1.15 1 0;min-width:0">
+              <span class="l-zl">{s2.serverZone}</span>
+              <div class="l-b l-core">
+                <b>
+                  <Mark size={20} />
+                  {s2.server[0]}
+                </b>
+                <small>{s2.server[1]}</small>
+              </div>
+            </div>
+            <div class="l-ar">
+              <span>{s2.fenced}</span>
+              <span class="l-h"></span>
+            </div>
+            <div class="l-zone" style="flex:1 1 0;min-width:0">
+              <span class="l-zl">{s2.pools}</span>
+              <div class="l-stack">
+                <div class="l-b">{s2.worker}</div>
+                <div class="l-b">{s2.worker}</div>
+                <div class="l-b">{s2.buildkit}</div>
+              </div>
+            </div>
           </div>
-          <div class="box" style="grid-area: docker">
-            <b>{a.docker}</b>
-            <small>{a.dockerSub}</small>
+          <ul class="l-pn">
+            {s2.notes.map((n, i) => (
+              <li class:list={[{ 'l-k': i === 0 }]}>
+                <span>{n}</span>
+              </li>
+            ))}
+          </ul>
+          <a href={docs('distributed-deployment.md')} style="font-size:14px">
+            distributed-deployment.md →
+          </a>
+        </div>
+        <div class="l-panel">
+          <div class="l-ph">
+            <span class="l-num">
+              <b>03</b>
+            </span>
+            <h3>{s3.title}</h3>
+            <span class="l-who">{s3.who}</span>
           </div>
-          <div class="box" style="grid-area: repo">
-            <b>{a.repo}</b>
-            <small>{a.repoSub}</small>
+          <div class="l-zone">
+            <span class="l-zl">{s3.zone}</span>
+            <div class="l-flow">
+              <div class="l-b l-core">
+                <b>
+                  <Mark size={20} />
+                  {s3.server[0]}
+                </b>
+                <small>{s3.server[1]}</small>
+              </div>
+              <div class="l-ar">
+                <span>{s3.mtls}</span>
+                <span class="l-h"></span>
+              </div>
+              <div class="l-b">
+                {s3.executor[0]}
+                <small>{s3.executor[1]}</small>
+              </div>
+              <div class="l-ar">
+                <span>{s3.creates}</span>
+                <span class="l-h"></span>
+              </div>
+              <div class="l-stack">
+                <div class="l-b">
+                  {s3.jobs[0]}
+                  <small>{s3.jobs[1]}</small>
+                </div>
+                <div class="l-b">
+                  {s3.buildkit[0]}
+                  <small>{s3.buildkit[1]}</small>
+                </div>
+              </div>
+            </div>
+            <div class="l-ar l-d">
+              <span class="l-h"></span>
+              <span>{s3.metrics}</span>
+            </div>
+            <div class="l-flow">
+              <div class="l-b">
+                {s3.prometheus[0]}
+                <small>{s3.prometheus[1]}</small>
+              </div>
+              <div style="width:16px;height:8px"></div>
+              <div class="l-b">
+                {s3.others[0]}
+                <small>{s3.others[1]}</small>
+              </div>
+            </div>
           </div>
-          <div class="link" style="grid-area: l3">
-            <span></span>
+          <ul class="l-pn">
+            {s3.notes.map((n, i) => (
+              <li class:list={[{ 'l-k': i === 0 }]}>
+                <span>{n}</span>
+              </li>
+            ))}
+          </ul>
+          <a href={docs('kubernetes.md')} style="font-size:14px">
+            kubernetes.md →
+          </a>
+        </div>
+        <div class="l-panel">
+          <div class="l-ph">
+            <span class="l-num">
+              <b>04</b>
+            </span>
+            <h3>{s4.title}</h3>
+            <span class="l-who">{s4.who}</span>
           </div>
-          <div class="link back" style="grid-area: l4">
-            <span></span>
+          <div class="l-flow">
+            <div class="l-zone" style="flex:1.2 1 0;min-width:0">
+              <span class="l-zl">{s4.job}</span>
+              <div class="l-stack">
+                <div class="l-b">
+                  {s4.checkout[0]}
+                  <small>{s4.checkout[1]}</small>
+                </div>
+                <div class="l-b">
+                  <code style="font-size:12px">{s4.verify[0]}</code>
+                  <small>{s4.verify[1]}</small>
+                </div>
+              </div>
+            </div>
+            <div class="l-ar">
+              <span>{s4.claim}</span>
+              <span class="l-h"></span>
+            </div>
+            <div class="l-zone" style="flex:1 1 0;min-width:0">
+              <span class="l-zl">{s4.gateZone}</span>
+              <div class="l-stack">
+                <div class="l-b l-core">
+                  <b>
+                    <Mark size={20} />
+                    {s4.gate[0]}
+                  </b>
+                  <small>{s4.gate[1]}</small>
+                </div>
+                <div class="l-b">
+                  {s4.dev[0]}
+                  <small>{s4.dev[1]}</small>
+                </div>
+              </div>
+            </div>
+            <div class="l-ar">
+              <span>{s4.exit}</span>
+              <span class="l-h"></span>
+            </div>
+            <div class="l-b" style="flex:.8 1 0">
+              {s4.pipeline[0]}
+              <small>{s4.pipeline[1]}</small>
+            </div>
           </div>
-          <div class="box" style="grid-area: ui">
-            <b>{a.console}</b>
-            <small>{a.consoleSub}</small>
-          </div>
+          <ul class="l-pn">
+            {s4.notes.map((n, i) => (
+              <li class:list={[{ 'l-k': i === 0 }]}>
+                <span>{n}</span>
+              </li>
+            ))}
+          </ul>
+          <a href={docs('ci.md')} style="font-size:14px">
+            ci.md →
+          </a>
         </div>
       </div>
-    </Figure>
+      <div class="l-legend">
+        <span>
+          <i></i>
+          {p.archLegend[0]}
+        </span>
+        <span>
+          <i class="l-s"></i>
+          {p.archLegend[1]}
+        </span>
+        <span style="display:inline-flex;align-items:center;gap:8px">
+          <span style="width:8px;height:8px;background:var(--mark)"></span>
+          {p.archLegend[2]}
+        </span>
+      </div>
+    </div>
   </section>
 
   <section class="block">

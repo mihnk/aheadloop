@@ -1,9 +1,8 @@
 ---
 /**
- * Fig. 1 — the two loops. The classic loop is large and slow, with the agent
- * waiting through most of it; the Aheadloop loop is small and fast, around
- * the agent, and exits through the gate into the usual commit/PR/CI flow.
- * Illustrative: the speed of the moving dots is not a measurement.
+ * Fig. 2: the inner loop (change, check, feedback) inside the classic loop
+ * (commit, push, CI, review, merge). Geometry from the approved design;
+ * colours come from the theme tokens, so one SVG serves both themes.
  */
 import { getCopy, type Locale } from '../i18n/ui';
 
@@ -11,162 +10,147 @@ interface Props {
   locale: Locale;
 }
 const { locale } = Astro.props;
-const h = getCopy(locale).home;
-
-const rad = (deg: number) => (deg * Math.PI) / 180;
-const pt = (cx: number, cy: number, r: number, deg: number) => ({
-  x: +(cx + r * Math.cos(rad(deg))).toFixed(1),
-  y: +(cy + r * Math.sin(rad(deg))).toFixed(1),
-});
-const arc = (cx: number, cy: number, r: number, a: number, b: number) => {
-  const p = pt(cx, cy, r, a);
-  const q = pt(cx, cy, r, b);
-  const large = (b - a + 360) % 360 > 180 ? 1 : 0;
-  return `M ${p.x} ${p.y} A ${r} ${r} 0 ${large} 1 ${q.x} ${q.y}`;
-};
-const ring = (cx: number, cy: number, r: number) =>
-  `M ${cx} ${cy - r} a ${r} ${r} 0 1 1 0 ${2 * r} a ${r} ${r} 0 1 1 0 ${-2 * r}`;
-
-/* Classic: six stops, clockwise from the top. */
-const C = { cx: 240, cy: 210, r: 138 };
-const classicAngles = [-90, -30, 30, 90, 150, 210];
-const classicNodes = h.classic.nodes.map((label, i) => {
-  const a = classicAngles[i] ?? 0;
-  const p = pt(C.cx, C.cy, C.r, a);
-  const l = pt(C.cx, C.cy, C.r + 22, a);
-  const anchor =
-    Math.abs(Math.cos(rad(a))) < 0.2 ? 'middle' : Math.cos(rad(a)) > 0 ? 'start' : 'end';
-  return { label, p, l, anchor, dy: a === -90 ? -6 : a === 90 ? 16 : 5 };
-});
-const classicArcs = classicAngles.map((a, i) =>
-  arc(C.cx, C.cy, C.r, a + 9, (classicAngles[(i + 1) % 6] ?? 0) + 360 * (i === 5 ? 1 : 0) - 9),
-);
-/* The agent waits from "push" until it has read the logs. */
-const waitArc = arc(C.cx, C.cy, C.r + 0, 30 + 9, 210 - 9);
-const waitLabel = pt(C.cx, C.cy, 62, 120);
-
-/* Aheadloop: a tight loop around the agent, exiting through the gate. */
-const A = { cx: 240, cy: 168, r: 78 };
-const innerAngles = [-90, 30, 150];
-const innerNodes = h.inner.nodes.map((label, i) => {
-  const a = innerAngles[i] ?? 0;
-  const p = pt(A.cx, A.cy, A.r, a);
-  const l = pt(A.cx, A.cy, A.r + 20, a);
-  const anchor =
-    Math.abs(Math.cos(rad(a))) < 0.2 ? 'middle' : Math.cos(rad(a)) > 0 ? 'start' : 'end';
-  return { label, p, l, anchor, dy: a === -90 ? -6 : 5 };
-});
-const innerArcs = innerAngles.map((a, i) =>
-  arc(A.cx, A.cy, A.r, a + 12, (innerAngles[(i + 1) % 3] ?? 0) + (i === 2 ? 360 : 0) - 12),
-);
+const t = getCopy(locale).landing.loop;
+const outer = [
+  'M 306.8 91.6 A 220 220 0 0 1 455.7 177.6',
+  'M 482.5 224.0 A 220 220 0 0 1 482.5 396.0',
+  'M 455.7 442.4 A 220 220 0 0 1 306.8 528.4',
+  'M 253.2 528.4 A 220 220 0 0 1 104.3 442.4',
+  'M 77.5 396.0 A 220 220 0 0 1 77.5 224.0',
+  'M 104.3 177.6 A 220 220 0 0 1 253.2 91.6',
+];
+const inner = [
+  'M 176.0 235.8 A 110 110 0 0 1 259.0 92.0',
+  'M 301.0 92.0 A 110 110 0 0 1 384.0 235.8',
+  'M 363.0 272.2 A 110 110 0 0 1 197.0 272.2',
+];
+const stops: [number, number, number, number, string, string][] = [
+  [470.5, 200, 487.8, 195, 'start', t.commit],
+  [470.5, 420, 487.8, 435, 'start', t.push],
+  [280, 530, 280, 566, 'middle', t.ci],
+  [89.5, 420, 72.2, 435, 'end', t.review],
+  [89.5, 200, 72.2, 195, 'end', t.merge],
+];
 ---
 
-<div class="loops">
-  <div class="loop-panel">
-    <div class="loop-head">
-      <h3>{h.classic.title}</h3>
-      <span>{h.classic.sub}</span>
-    </div>
-    <svg
-      viewBox="0 0 480 420"
-      role="img"
-      aria-label={`${h.classic.title}: ${h.classic.nodes.join(' → ')}`}
+<svg class="loops" viewBox="0 0 560 600" aria-hidden="true">
+  <defs>
+    <marker
+      id="loops-o"
+      viewBox="0 0 10 10"
+      refX="8"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
     >
-      <defs>
-        <marker
-          id="ah-c"
-          viewBox="0 0 10 10"
-          refX="8"
-          refY="5"
-          markerWidth="7"
-          markerHeight="7"
-          orient="auto-start-reverse"
-        >
-          <path d="M 0 1 L 8 5 L 0 9" fill="none" stroke="var(--line-3)" stroke-width="1.6"></path>
-        </marker>
-        <path id="ring-c" d={ring(C.cx, C.cy, C.r)}></path>
-      </defs>
-      <path class="wait-arc" d={waitArc}></path>
-      {classicArcs.map((d) => (
-        <path class="arc" d={d} marker-end="url(#ah-c)" />
-      ))}
-      <text class="wait-label" x={waitLabel.x} y={waitLabel.y} text-anchor="middle">
-        {h.classic.idle}
-      </text>
-      {classicNodes.map((n) => (
-        <g>
-          <circle class="node" cx={n.p.x} cy={n.p.y} r="5" />
-          <text class="node-label" x={n.l.x} y={n.l.y + n.dy} text-anchor={n.anchor}>
-            {n.label}
-          </text>
-        </g>
-      ))}
-      <circle class="runner slow" r="5">
-        <animateMotion dur="14s" repeatCount="indefinite">
-          <mpath href="#ring-c"></mpath>
-        </animateMotion>
-      </circle>
-    </svg>
-  </div>
-
-  <div class="loop-panel ahead">
-    <div class="loop-head">
-      <h3>{h.inner.title}</h3>
-      <span>{h.inner.sub}</span>
-    </div>
-    <svg
-      viewBox="0 0 480 420"
-      role="img"
-      aria-label={`${h.inner.title}: ${h.inner.nodes.join(' → ')} → ${h.inner.gate}`}
+      <path d="M 0 1 L 8 5 L 0 9" class="lo-m-o"></path>
+    </marker>
+    <marker
+      id="loops-i"
+      viewBox="0 0 10 10"
+      refX="8"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
     >
-      <defs>
-        <marker
-          id="ah-a"
-          viewBox="0 0 10 10"
-          refX="8"
-          refY="5"
-          markerWidth="7"
-          markerHeight="7"
-          orient="auto-start-reverse"
-        >
-          <path d="M 0 1 L 8 5 L 0 9" fill="none" stroke="var(--fg)" stroke-width="1.6"></path>
-        </marker>
-        <path id="ring-a" d={ring(A.cx, A.cy, A.r)}></path>
-      </defs>
-      {innerArcs.map((d) => (
-        <path class="arc strong" d={d} marker-end="url(#ah-a)" />
-      ))}
-      <circle class="core" cx={A.cx} cy={A.cy} r="30"></circle>
-      <text class="core-label" x={A.cx} y={A.cy + 5} text-anchor="middle">
-        {h.inner.center}
+      <path d="M 0 1 L 8 5 L 0 9" class="lo-m-i"></path>
+    </marker>
+  </defs>
+  {outer.map((d) => (
+    <path d={d} class="lo-outer" marker-end="url(#loops-o)" />
+  ))}
+  {inner.map((d) => (
+    <path d={d} class="lo-inner" marker-end="url(#loops-i)" />
+  ))}
+  <circle cx="280" cy="200" r="34" class="lo-agent"></circle>
+  <text x="280" y="205" text-anchor="middle" class="lo-agent-t">
+    {t.agent}
+  </text>
+  {stops.map(([cx, cy, tx, ty, anchor, label]) => (
+    <>
+      <circle cx={cx} cy={cy} r="5" class="lo-stop" />
+      <text x={tx} y={ty} text-anchor={anchor} class="lo-stop-t">
+        {label}
       </text>
-      {innerNodes.map((n, i) => (
-        <g>
-          <circle class:list={['node', { ok: i === 1 }]} cx={n.p.x} cy={n.p.y} r="5" />
-          <text class="node-label" x={n.l.x} y={n.l.y + n.dy} text-anchor={n.anchor}>
-            {n.label}
-          </text>
-        </g>
-      ))}
-      <circle class="runner fast" r="5">
-        <animateMotion dur="2.6s" repeatCount="indefinite">
-          <mpath href="#ring-a"></mpath>
-        </animateMotion>
-      </circle>
+    </>
+  ))}
+  <circle cx="184.7" cy="255" r="6" class="lo-node"></circle>
+  <text x="169.1" y="269" text-anchor="end" class="lo-node-t">
+    {t.change}
+  </text>
+  <circle cx="280" cy="90" r="9" class="lo-exit"></circle>
+  <circle cx="375.3" cy="255" r="6" class="lo-node"></circle>
+  <text x="390.9" y="269" text-anchor="start" class="lo-node-t">
+    {t.feedback}
+  </text>
+  <text x="280" y="68" text-anchor="middle" class="lo-exit-t">
+    {t.exit}
+  </text>
+</svg>
 
-      <path
-        class="exit"
-        d={`M ${A.cx} ${A.cy + A.r + 6} L ${A.cx} 312`}
-        marker-end="url(#ah-a)"
-      ></path>
-      <rect class="gate" x={A.cx - 92} y="316" width="184" height="34" rx="17"></rect>
-      <text class="gate-label" x={A.cx} y="338" text-anchor="middle">
-        {h.inner.gate}
-      </text>
-      <path class="exit faint" d={`M ${A.cx} 352 L ${A.cx} 376`}></path>
-      <text class="out-label" x={A.cx} y="398" text-anchor="middle">
-        {h.inner.out}
-      </text>
-    </svg>
-  </div>
-</div>
+<style>
+  .loops {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: var(--font-sans);
+  }
+  .lo-outer {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 1.5;
+  }
+  .lo-inner {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 2.2;
+  }
+  .lo-m-o {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 1.6;
+  }
+  .lo-m-i {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 1.6;
+  }
+  .lo-agent {
+    fill: var(--text);
+  }
+  .lo-agent-t {
+    fill: var(--bg);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .lo-stop {
+    fill: var(--bg);
+    stroke: var(--muted);
+    stroke-width: 1.6;
+  }
+  .lo-stop-t {
+    fill: var(--muted);
+    font-size: 15px;
+  }
+  .lo-node {
+    fill: var(--bg);
+    stroke: var(--text);
+    stroke-width: 2;
+  }
+  .lo-node-t {
+    fill: var(--text);
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .lo-exit {
+    fill: var(--ok);
+  }
+  .lo-exit-t {
+    fill: var(--ok);
+    font-size: 15px;
+    font-weight: 600;
+  }
+</style>
