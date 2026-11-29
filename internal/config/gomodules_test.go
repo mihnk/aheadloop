@@ -174,3 +174,33 @@ func TestVerifiedGoModulesImageAndProxy(t *testing.T) {
 		t.Fatal("altered command reusable")
 	}
 }
+
+// New Go policies propose fmt as optional (an existing repository that is
+// not gofmt-clean must not start with a failed gate); build, vet and test
+// stay required. Both Go templates, with and without external modules.
+func TestGoTemplatesProposeOptionalFmt(t *testing.T) {
+	ws := t.TempDir()
+	os.WriteFile(filepath.Join(ws, "go.mod"), []byte("module example.com/x\n\ngo 1.27\n"), 0o644)
+	plain := Template(ws)
+	os.WriteFile(filepath.Join(ws, "go.mod"), []byte("module example.com/x\n\ngo 1.27\n\nrequire github.com/google/uuid v1.6.0\n"), 0o644)
+	os.WriteFile(filepath.Join(ws, "go.sum"), []byte("github.com/google/uuid v1.6.0 h1:x\n"), 0o644)
+	mods := Template(ws)
+	for name, c := range map[string]Config{"plain": plain, "modules": mods} {
+		parsed, err := Parse(Marshal(c))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		want := map[string]bool{"build": true, "vet": true, "test": true, "fmt": false, "test-uncached": false}
+		for _, ch := range parsed.Resolve() {
+			if req, ok := want[ch.Name]; ok {
+				if ch.Required != req {
+					t.Errorf("%s: check %s required=%v, want %v", name, ch.Name, ch.Required, req)
+				}
+				delete(want, ch.Name)
+			}
+		}
+		if len(want) != 0 {
+			t.Errorf("%s: missing checks %v", name, want)
+		}
+	}
+}

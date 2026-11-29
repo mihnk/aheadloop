@@ -46,7 +46,7 @@ perf:
 # Release artifacts (docs/releasing.md): archives, checksums, SBOMs, chart
 # and an OCI image layout in dist/. Candidates are development builds; the
 # release workflow adds --release on a clean tagged checkout.
-RELEASE_VERSION ?= 0.1.0-alpha.1
+RELEASE_VERSION ?= 0.1.0-alpha.2
 release-candidate:
 	./scripts/release-build.sh --version $(RELEASE_VERSION) --out dist/$(RELEASE_VERSION)
 
