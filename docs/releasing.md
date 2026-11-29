@@ -137,8 +137,11 @@ identity:
 - the image is signed keylessly with cosign;
 - build provenance attestations are made for the archives, the chart and the image.
 
-No private signing key exists in this repository, and none may be added. Locally built
-candidates are neither signed nor attested.
+Keyless signatures and provenance are recorded in public transparency logs, and attestations
+need a public repository on the current plan. The publish job therefore signs and attests only
+when the repository is public; a release candidate published from the private repository is
+unsigned, and the run says so. No private signing key exists in this repository, and none may
+be added. Locally built candidates are neither signed nor attested.
 
 ## Publishing (maintainers only)
 
@@ -158,7 +161,9 @@ candidates are neither signed nor attested.
 
   A maintainer reviews and publishes the draft by hand.
 
-Repository settings this needs:
+Repository settings this needs (environments with required reviewers, tag rulesets and branch
+protection are not available for private repositories on GitHub Free; until they are, starting
+the publish run is itself the maintainer's explicit, manual authorization):
 
 - an environment `release` with required reviewers, self-review prevented and a deployment
   tag rule `v*`;

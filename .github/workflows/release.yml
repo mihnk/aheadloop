@@ -150,6 +150,7 @@ jobs:
         with:
           syft-version: ${{ env.SYFT_VERSION }}
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: ${{ !github.event.repository.private }}
       - name: Push the image by digest (must equal the built index), then tag it
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -164,14 +165,25 @@ jobs:
           [ "$pushed" = "$built" ] || { echo "rebuilt image index $pushed differs from the checksummed build $built"; exit 1; }
           docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE@$built"
           echo "DIGEST=$built" >>"$GITHUB_ENV"
+      # Keyless signatures and provenance are recorded in public transparency
+      # logs (and attestations need a public repository on this plan): a
+      # private candidate stays unsigned and says so.
+      - name: Signing status
+        env:
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [ "$PRIVATE" = true ]; then echo "::notice::private repository: the image and archives are NOT signed and have no provenance attestation"; fi
       - name: Sign the image (keyless, GitHub OIDC)
+        if: ${{ !github.event.repository.private }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: ${{ !github.event.repository.private }}
         with:
           subject-path: |
             ${{ runner.temp }}/artifacts/*.tar.gz
             ${{ runner.temp }}/artifacts/*.tgz
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: ${{ !github.event.repository.private }}
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ env.DIGEST }}

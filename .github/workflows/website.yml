@@ -2,8 +2,10 @@ name: website
 
 # The product website (website/, aheadloop.mihnk.org): formatting, typecheck,
 # static build and internal links. It deploys nothing; deployment is set up
-# separately (website/README.md). Other changes skip this workflow.
+# separately (website/README.md). Other changes skip this workflow; it can
+# also be started by hand.
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - 'website/**'
