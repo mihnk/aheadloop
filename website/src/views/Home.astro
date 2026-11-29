@@ -11,7 +11,7 @@ const { locale } = Astro.props;
 const c = getCopy(locale);
 const h = c.landing;
 const docs = (f: string) => `https://github.com/mihnk/aheadloop/blob/main/docs/${f}`;
-const release = 'https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1';
+const release = 'https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.2';
 const pad = (i: number) => String(i + 1).padStart(2, '0');
 // Code blocks: a line starting with "$ " gets a prompt, "# " is a comment.
 // Built as escaped HTML so no template whitespace ends up inside <pre>.

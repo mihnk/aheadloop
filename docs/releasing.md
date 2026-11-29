@@ -1,7 +1,7 @@
 # Releases
 
 How Aheadloop versions are numbered, how release artifacts are built and verified, and how a
-release is published. The current release is [`0.1.0-alpha.1`](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1).
+release is published. The current release is [`0.1.0-alpha.2`](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.2).
 
 ## Versions
 
@@ -9,7 +9,7 @@ One version covers everything built from one source tree: the CLI, the daemon, t
 server, workers, the Kubernetes executor and its Pod helper (all the same binary), the embedded
 web console, the container image and the Helm chart.
 
-- Versions follow SemVer 2. The Git tag is `v<version>` (for example `v0.1.0-alpha.1`); artifacts
+- Versions follow SemVer 2. The Git tag is `v<version>` (for example `v0.1.0-alpha.2`); artifacts
   use the version without the `v`.
 - The version is recorded in `deploy/helm/aheadloop/Chart.yaml` (`version` and `appVersion`) and
   in `frontend/package.json`. The release scripts refuse a version that differs from them.
@@ -75,8 +75,8 @@ with pnpm 10.28 (`corepack enable`), Docker with BuildKit that can export OCI la
 later.
 
 ```bash
-make release-candidate         # scripts/release-build.sh --version 0.1.0-alpha.1 --out dist/0.1.0-alpha.1
-make release-image-candidate   # scripts/release-image.sh --version 0.1.0-alpha.1 --out dist/0.1.0-alpha.1-image
+make release-candidate         # scripts/release-build.sh --version 0.1.0-alpha.2 --out dist/0.1.0-alpha.2
+make release-image-candidate   # scripts/release-image.sh --version 0.1.0-alpha.2 --out dist/0.1.0-alpha.2-image
 ```
 
 - Both scripts copy exactly the files a commit of the checkout would contain (tracked and
@@ -122,7 +122,7 @@ reproducible because they record their creation time and a random document ident
 ```bash
 sha256sum --check SHA256SUMS              # Linux; on macOS: shasum -a 256 --check SHA256SUMS
 ./aheadloop version                       # version, build kind, commit
-python3 -c 'import json; print(json.load(open("aheadloop_0.1.0-alpha.1_image.json"))["index"])'
+python3 -c 'import json; print(json.load(open("aheadloop_0.1.0-alpha.2_image.json"))["index"])'
 ```
 
 Reference the image by its index digest (`aheadloop@sha256:...`); the Helm chart requires

@@ -26,14 +26,14 @@ the tested cluster is not claimed.
   `server.persistence.accessMode=ReadWriteOnce` (the server's state lock still enforces one
   writer).
 - The Aheadloop image in a registry the nodes can pull from, referenced **by digest**. The release
-  image is `ghcr.io/mihnk/aheadloop:0.1.0-alpha.1@sha256:367f5c8545ad6ff2e160bf15dbdc39049819f7796dc8fe224fe46554fc2f72d0` (linux/amd64, linux/arm64; signed, with
+  image is `ghcr.io/mihnk/aheadloop:0.1.0-alpha.2@sha256:fd9f082a4d8d750a181adf91076b19cb97f5425627105169e9a06e0525b5ab52` (linux/amd64, linux/arm64; signed, with
   build provenance: see the release page). To build and push your own instead, use the release
   script ([releasing.md](releasing.md)); the push is by digest and fails unless the pushed
   index is the one built:
 
   ```bash
-  scripts/release-image.sh --version 0.1.0-alpha.1 --out dist-image --push REGISTRY/aheadloop
-  docker buildx imagetools create -t REGISTRY/aheadloop:0.1.0-alpha.1 REGISTRY/aheadloop@sha256:INDEX
+  scripts/release-image.sh --version 0.1.0-alpha.2 --out dist-image --push REGISTRY/aheadloop
+  docker buildx imagetools create -t REGISTRY/aheadloop:0.1.0-alpha.2 REGISTRY/aheadloop@sha256:INDEX
   ```
 
   Only the `linux/arm64` image has run on a cluster. The `linux/amd64` image has run only under
@@ -82,7 +82,7 @@ kubectl -n aheadloop create secret generic aheadloop-pki --from-file=... --dry-r
 
 ```yaml
 # values.yaml (example)
-image: {repository: ghcr.io/mihnk/aheadloop, tag: 0.1.0-alpha.1, digest: "sha256:367f5c8545ad6ff2e160bf15dbdc39049819f7796dc8fe224fe46554fc2f72d0"}
+image: {repository: ghcr.io/mihnk/aheadloop, tag: 0.1.0-alpha.2, digest: "sha256:fd9f082a4d8d750a181adf91076b19cb97f5425627105169e9a06e0525b5ab52"}
 server:
   pkiSecret: aheadloop-pki
   persistence: {storageClass: "", size: 50Gi}
@@ -145,7 +145,7 @@ ingress with TLS passthrough (the server terminates mutual TLS itself) and allow
 
 ## Versions
 
-The chart version and its `appVersion` are the Aheadloop version (`0.1.0-alpha.1`); a chart
+The chart version and its `appVersion` are the Aheadloop version (`0.1.0-alpha.2`); a chart
 deploys the image of the same version, pinned by `image.digest`. `aheadloop version` in the
 server or executor Pod (and the `Aheadloop-Server` response header) reports the running version
 and whether it is a release or a development build. Workers and clients negotiate the protocol

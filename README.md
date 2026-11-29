@@ -3,7 +3,7 @@
 **Continuous verification for coding agents.** Verify code while agents work, coordinate
 execution across shared infrastructure, and carry trusted verification evidence into CI.
 
-Status: early alpha · [`0.1.0-alpha.1`](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1) · Apache-2.0 · macOS and Linux.
+Status: early alpha · [`0.1.0-alpha.2`](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.2) · Apache-2.0 · macOS and Linux.
 Expect incompatible changes between alpha releases ([docs/releasing.md](docs/releasing.md#alpha-stability)).
 
 ![Claude Code edits a Go service; Aheadloop reports a failing check to the agent, the agent fixes it, and the gate passes.](docs/images/aheadloop-demo.gif)
@@ -96,19 +96,19 @@ check an agent quietly weakened must never make unverified code look verified.
 ## Install a release
 
 Download the archive for your platform (`linux_amd64`, `linux_arm64`, `darwin_arm64`,
-`darwin_amd64`) and `SHA256SUMS` from the [release page](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1), check it, and follow the
+`darwin_amd64`) and `SHA256SUMS` from the [release page](https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.2), check it, and follow the
 `INSTALL.md` inside. No root privileges are needed.
 
 ```bash
 shasum -a 256 --check --ignore-missing SHA256SUMS     # Linux: sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf aheadloop_0.1.0-alpha.1_darwin_arm64.tar.gz
-install -m 0755 aheadloop_0.1.0-alpha.1_darwin_arm64/aheadloop ~/.local/bin/aheadloop
+tar -xzf aheadloop_0.1.0-alpha.2_darwin_arm64.tar.gz
+install -m 0755 aheadloop_0.1.0-alpha.2_darwin_arm64/aheadloop ~/.local/bin/aheadloop
 aheadloop version
 ```
 
 The archives, the Helm chart and the container image carry GitHub build provenance
 (`gh attestation verify <file> -R mihnk/aheadloop`). The image
-`ghcr.io/mihnk/aheadloop:0.1.0-alpha.1` (`@sha256:367f5c8545ad6ff2e160bf15dbdc39049819f7796dc8fe224fe46554fc2f72d0`) is also signed with cosign. The release page
+`ghcr.io/mihnk/aheadloop:0.1.0-alpha.2` (`@sha256:fd9f082a4d8d750a181adf91076b19cb97f5425627105169e9a06e0525b5ab52`) is also signed with cosign. The release page
 lists the verification commands.
 
 ## Install from source

@@ -54,10 +54,10 @@ export const en = {
   },
 
   landing: {
-    tag: '0.1.0-alpha.1 · early alpha · Apache-2.0',
+    tag: '0.1.0-alpha.2 · early alpha · Apache-2.0',
     title: 'Continuous verification for coding agents.',
     lede: 'Aheadloop runs your project’s approved checks on snapshots of the workspace while the agent keeps working, reports failures back to it, and answers one question before it finishes: did this exact code pass?',
-    install: 'Install 0.1.0-alpha.1',
+    install: 'Install 0.1.0-alpha.2',
     github: 'View on GitHub',
     facts: [
       'Self-hosted · macOS and Linux',
@@ -228,7 +228,7 @@ export const en = {
     startTitle: 'Start with one project on your machine.',
     startText:
       'macOS or Linux, Docker, git recommended. No root privileges needed. Windows is not supported.',
-    download: 'Download 0.1.0-alpha.1',
+    download: 'Download 0.1.0-alpha.2',
     walkthrough: 'Full walkthrough',
     startSteps: [
       [
@@ -568,7 +568,7 @@ export const en = {
     description: 'Requirements, five commands, aheadloop.json and the CLI reference for Aheadloop.',
     eyebrow: 'Get started',
     title: 'From repository to verified.',
-    lead: 'Aheadloop 0.1.0-alpha.1 is an early alpha. Download the archive for macOS or Linux from the <a href="https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.1">release page</a>, check it against <code>SHA256SUMS</code> and follow its <code>INSTALL.md</code>, or build from <a href="https://github.com/mihnk/aheadloop">source</a>. This is standalone mode; the central server, Kubernetes and CI setups are described in the repository’s documentation.',
+    lead: 'Aheadloop 0.1.0-alpha.2 is an early alpha. Download the archive for macOS or Linux from the <a href="https://github.com/mihnk/aheadloop/releases/tag/v0.1.0-alpha.2">release page</a>, check it against <code>SHA256SUMS</code> and follow its <code>INSTALL.md</code>, or build from <a href="https://github.com/mihnk/aheadloop">source</a>. This is standalone mode; the central server, Kubernetes and CI setups are described in the repository’s documentation.',
     reqTitle: 'Requirements',
     req: [
       'macOS or Linux',
@@ -623,7 +623,7 @@ export const en = {
     description: 'What Aheadloop does today, what it does not do yet, and its limits.',
     eyebrow: 'Roadmap',
     title: 'Where it stands.',
-    lead: 'Aheadloop is an early alpha (0.1.0-alpha.1): configuration, CLI output and stored state may change incompatibly between alpha releases. This page is the honest version of the feature list.',
+    lead: 'Aheadloop is an early alpha (0.1.0-alpha.2): configuration, CLI output and stored state may change incompatibly between alpha releases. This page is the honest version of the feature list.',
     nowTitle: 'Works today',
     now: [
       'Local daemon and CLI; validated aheadloop.json that runs only as an explicitly approved policy',
