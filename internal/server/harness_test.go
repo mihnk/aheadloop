@@ -305,7 +305,10 @@ func newClusterWith(t *testing.T, change func(*Config)) *cluster {
 		t.Fatal(err)
 	}
 	zero := 2
-	c.cfg = Config{Listen: "127.0.0.1:0", Home: filepath.Join(dir, "server"), PKI: c.pkiDir, LeaseSeconds: 2, HeartbeatSeconds: 1, AckSeconds: 3, MaxRetries: &zero}
+	// The fake workers advertise linux/arm64; the default platform is fixed to
+	// match, so the tests do not depend on the architecture of the host.
+	c.cfg = Config{Listen: "127.0.0.1:0", Home: filepath.Join(dir, "server"), PKI: c.pkiDir, LeaseSeconds: 2, HeartbeatSeconds: 1, AckSeconds: 3, MaxRetries: &zero,
+		DefaultPlatform: "linux/arm64"}
 	if change != nil {
 		change(&c.cfg)
 	}
