@@ -450,7 +450,13 @@ func TestRealResourceLimitedBuilder(t *testing.T) {
 	if r.of("small").Status != "passed" {
 		t.Fatalf("limited builder, small build: %+v", r.of("small"))
 	}
-	if c := r.of("big"); c.Status != "failed" || !strings.Contains(c.Reason, "memory") {
+	// The allocation never passes. The memory limit surfaces either as a
+	// failed build step or, when it takes BuildKit itself down, as an
+	// infrastructure error (no verdict); which one depends on the host.
+	c := r.of("big")
+	failedOnMemory := c.Status == "failed" && strings.Contains(c.Reason, "memory")
+	builderLost := c.Status == "error" && strings.Contains(c.Reason, "the builder stopped during the build")
+	if !failedOnMemory && !builderLost {
 		t.Fatalf("limited builder, 1 GB allocation: %+v", c)
 	}
 	out, err := exec.Command("docker", "inspect", "buildx_buildkit_"+name+"0", "--format", "{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.CpuQuota}}").Output()
