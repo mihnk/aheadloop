@@ -83,18 +83,22 @@ npm run dev
 
 ## deployment
 
-Not deployed yet. When approved, Cloudflare Workers Builds deploys `dist/` as
-static assets (`wrangler.jsonc`, no Worker code), the same way as the other
-mihnk.org product sites.
+`.github/workflows/website.yml` deploys the site: on every push to `main` that
+touches `website/` (or a manual run on `main`), the build job checks and builds
+`dist/`, and the deploy job uploads exactly that `dist/` with `npx wrangler
+deploy` to the Cloudflare Worker `aheadloop` (static assets, no Worker code;
+`wrangler.jsonc`). Pull requests are checked, never deployed.
 
-| Setting         | Value                          |
-| --------------- | ------------------------------ |
-| Path            | `/website`                     |
-| Build command   | `npm ci && npm run build`      |
-| Deploy command  | `npx wrangler deploy`          |
-| Preview command | `npx wrangler versions upload` |
-| `NODE_VERSION`  | `22`                           |
-| Custom domain   | `aheadloop.mihnk.org`          |
+| Setting                          | Value                                          |
+| -------------------------------- | ---------------------------------------------- |
+| Secret `CLOUDFLARE_API_TOKEN`    | API token with Account → Workers Scripts: Edit |
+| Variable `CLOUDFLARE_ACCOUNT_ID` | the Cloudflare account id                      |
+| GitHub environment               | `website`                                      |
+| Custom domain                    | `aheadloop.mihnk.org` (Cloudflare dashboard)   |
+| workers.dev and preview URLs     | off (`wrangler.jsonc`)                         |
+
+To deploy by hand, run `npm ci && npm run build && npx wrangler deploy` in
+`website/` after `npx wrangler login`.
 
 ## at publication
 
