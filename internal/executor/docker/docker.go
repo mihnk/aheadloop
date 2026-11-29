@@ -554,14 +554,17 @@ func (e *Executor) prepareVolume(ctx context.Context, s executor.Spec, name, cac
 	}
 	// A named, managed container: one a cancelled preparation left behind
 	// (created, never started, so --rm never ran) is removed here, and by
-	// the daemon's sweep of its managed containers. The check's own image
-	// (a built one for image_from), only the capability chown needs.
+	// the daemon's sweep of its managed containers. It runs CacheHelperImage
+	// (never the check's image, which image_from builds from workspace
+	// content) as root with only the capability chown needs, no network, a
+	// read-only root file system and only this volume, and changes the
+	// owner of the volume's root directory alone (not recursive).
 	prep := "aheadloop-cacheprep-" + strings.TrimPrefix(name, "aheadloop-cache-")
 	e.cmd(ctx, "rm", "--force", prep)
 	if _, se, err := e.cmd(ctx, "run", "--rm", "--name", prep, "--network", "none", "--user", "0:0", "--cap-drop", "ALL", "--cap-add", "CHOWN",
 		"--security-opt", "no-new-privileges:true", "--read-only", "--entrypoint", "chown",
 		"--label", "aheadloop.managed=true", "--label", "aheadloop.instance="+e.Instance,
-		"--mount", "type=volume,src="+name+",dst=/c", runImage(s), owner[0]+":"+owner[1], "/c"); err != nil {
+		"--mount", "type=volume,src="+name+",dst=/c", CacheHelperImage, owner[0]+":"+owner[1], "/c"); err != nil {
 		rctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		e.cmd(rctx, "rm", "--force", prep)
 		cancel()
@@ -570,6 +573,12 @@ func (e *Executor) prepareVolume(ctx context.Context, s executor.Spec, name, cac
 	v.done = true
 	return nil
 }
+
+// CacheHelperImage makes a new cache volume writable for the check's user
+// (busybox 1.37.0, pinned by its image index digest; pulled once if
+// missing). A volume is created owned by root, so changing its owner needs
+// root with CAP_CHOWN; the helper never runs project content.
+const CacheHelperImage = "busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec"
 
 // RemoveCache removes the volume of a cache directory the engine prunes
 // (CacheVolumes mode; nothing to do otherwise).

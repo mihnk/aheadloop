@@ -146,10 +146,12 @@ name them.
   - Deleting a daemon home does not delete its volumes: run `aheadloop cache prune --all-deps`
     first. `docker volume ls --filter label=aheadloop.cache` lists the cache volumes of every
     home on the machine (`aheadloop.instance` names the home).
-  - A new volume is made writable for the check's user by a short `chown` container that runs
-    the check's image as root with only the `CHOWN` capability, no network and a read-only root
-    file system. Images without `chown` (distroless) cannot use caches there; the check ends
-    `error`.
+  - A new volume is created owned by root. A short helper container makes its root directory
+    (not its content) owned by the check's user. It runs as root because changing an owner
+    needs root, but with only the `CHOWN` capability, no network, a read-only root file system
+    and only that volume mounted. It never runs the check's image, which `image_from` builds from
+    workspace content: it uses `busybox` 1.37.0 pinned by its image index digest (pulled once if
+    missing). Check images without `chown` (distroless) can use caches.
 
 Bounds: `--cache-max-mb` (default 20 GiB) bounds all project caches; per-instance `max_mb`;
 instances unused for 14 days are removed. Pruning runs in the background after executions that

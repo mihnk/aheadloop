@@ -27,16 +27,21 @@
      "image": "golang:1.27@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666",
      "env": {"GOCACHE": "/cache/go-build-debian"}, "caches": ["go-build-debian"], "depends_on": ["build"],
      "inputs": ["go.mod", "cmd/", "internal/", "test/", "LICENSE", "scripts/", "frontend/playwright.config.ts"]},
-    {"name": "frontend", "run": ["sh", "-c", "mkdir -p /tmp/bin && corepack enable --install-directory /tmp/bin pnpm && export PATH=/tmp/bin:$PATH && cd frontend && pnpm install --frozen-lockfile --store-dir /cache/pnpm-store && pnpm check"],
+    {"name": "frontend-deps", "kind": "dependencies", "network": "bridge", "inputs": ["frontend/package.json", "frontend/pnpm-lock.yaml"],
+     "run": ["sh", "-c", "mkdir -p /tmp/bin && corepack enable --install-directory /tmp/bin pnpm && export PATH=/tmp/bin:$PATH && cd frontend && pnpm install --frozen-lockfile --ignore-scripts --store-dir /cache/pnpm-store"],
      "image": "node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a",
-     "env": {"COREPACK_HOME": "/cache/corepack", "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0", "CI": "true"},
-     "caches": ["pnpm-store", "corepack"], "network": "bridge", "reuse": "none", "inputs": ["frontend/"],
+     "env": {"COREPACK_HOME": "/cache/corepack", "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0", "CI": "true"}, "caches": ["pnpm-store", "corepack"],
+     "outputs": [{"name": "node_modules", "path": "frontend/node_modules/", "max_mb": 1024, "exclude": [".modules.yaml", ".pnpm-workspace-state-v1.json"]}],
      "cpus": 4, "memory_mb": 4096, "timeout_seconds": 1200},
+    {"name": "frontend", "uses": [{"artifact": "frontend-deps.node_modules", "path": "frontend/node_modules/"}], "inputs": ["frontend/"], "reuse": "result",
+     "run": ["sh", "-c", "cd frontend && B=node_modules/.bin && $B/tsc -p tsconfig.app.json --noEmit --incremental false && $B/tsc -p tsconfig.node.json --noEmit --incremental false && $B/eslint . && $B/vitest run --configLoader runner && $B/vite build --configLoader runner"],
+     "image": "node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a",
+     "env": {"CI": "true"}, "cpus": 4, "memory_mb": 4096, "timeout_seconds": 1200},
     {"name": "test-race", "run": ["go", "test", "-race", "-short", "./..."],
      "image": "golang:1.27@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666",
      "env": {"GOCACHE": "/cache/go-build-debian", "CGO_ENABLED": "1"}, "caches": ["go-build-debian"],
      "depends_on": ["test", "vet", "fmt"], "inputs": ["go.mod", "cmd/", "internal/", "test/", "LICENSE", "scripts/", "frontend/playwright.config.ts"],
      "cpus": 4, "memory_mb": 4096, "timeout_seconds": 1200}
   ],
-  "ci": {"required": ["fmt", "vet", "build", "test", "test-race", "frontend"]}
+  "ci": {"required": ["fmt", "vet", "build", "test", "test-race", "frontend-deps", "frontend"]}
 }

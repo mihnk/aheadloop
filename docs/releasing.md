@@ -87,6 +87,10 @@ make release-image-candidate   # scripts/release-image.sh --version 0.1.0-alpha.
   host. It only cross-compiles the other targets; running them is a separate check.
 - `release-image.sh --load` also loads each platform into the local image store as
   `aheadloop:<v>-<arch>` for smoke tests.
+- `scripts/release-smoke.sh DIST VERSION` installs the archive of the host's platform from its
+  checksums into a temporary prefix and runs a first verification with Docker. It approves a
+  throwaway copy of `examples/go-service` in a throwaway home, never this repository. The
+  release workflow runs it natively on its Linux amd64 runner.
 - `--release` builds a release. It requires a clean checkout, `HEAD` tagged `v<version>` and every
   tool.
 - `release-image.sh` never pushes without `--push REPOSITORY`. With `--push` it pushes by digest,

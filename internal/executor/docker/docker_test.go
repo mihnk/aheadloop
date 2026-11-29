@@ -351,6 +351,39 @@ func TestCacheVolumeForABuiltImage(t *testing.T) {
 	}
 }
 
+// The volume is prepared by the pinned helper image, never by the check's
+// image: a check image without chown (distroless, or one built from the
+// workspace) can use a cache, and its own chown never runs as root.
+func TestCacheVolumePreparedByTheHelperImage(t *testing.T) {
+	e, env := setup(t)
+	e.CacheVolumes = true
+	ctx := context.Background()
+	ref := "aheadloop.local/test/nochown-" + strings.ToLower(e.Instance) + ":1"
+	tmp := "aheadloop-test-nochown-" + strings.ToLower(e.Instance)
+	if _, se, err := e.cmd(ctx, "run", "--name", tmp, "--user", "0:0", "--entrypoint", "sh", env.ImageID, "-c",
+		"rm -f /bin/chown /usr/bin/chown && ! command -v chown"); err != nil {
+		e.cmd(ctx, "rm", "--force", tmp)
+		t.Fatal(se)
+	}
+	_, se, err := e.cmd(ctx, "commit", tmp, ref)
+	e.cmd(ctx, "rm", "--force", tmp)
+	if err != nil {
+		t.Fatal(se)
+	}
+	t.Cleanup(func() { e.cmd(context.Background(), "rmi", ref) })
+	dir := filepath.Join(t.TempDir(), "cache-instance")
+	os.MkdirAll(dir, 0o700)
+	t.Cleanup(func() { e.RemoveCache(dir) })
+	s := spec(t, env, "sh", "-c", "touch /cache/ok && test \"$(stat -c %u /cache)\" = \"$(id -u)\"")
+	s.RunImage = ref
+	s.CacheDirs = map[string]string{"c": dir}
+	s.Check.Caches = []config.CacheMount{{Name: "c", Path: "/cache"}}
+	if r := e.Run(ctx, s); r.Outcome != evidence.Passed {
+		b, _ := os.ReadFile(s.LogPath)
+		t.Fatalf("cache with an image without chown: %+v\n%s", r, b)
+	}
+}
+
 // Executions that share a cache start together: the volume is prepared once
 // and no preparation container is left behind.
 func TestConcurrentExecutionsPrepareACacheVolumeOnce(t *testing.T) {

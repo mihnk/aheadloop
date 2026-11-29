@@ -101,8 +101,9 @@ jobs:
           set -euo pipefail
           (cd dist && sha256sum --check --strict SHA256SUMS)
           (cd dist/image && sha256sum --check --strict SHA256SUMS)
-          tar -xzf "dist/aheadloop_${VERSION}_linux_amd64.tar.gz" -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP/aheadloop_${VERSION}_linux_amd64/aheadloop" version
+          echo "runner: $(uname -s) $(uname -m)"
+          # Native install and first run of the packaged linux/amd64 binary.
+          ./scripts/release-smoke.sh dist "$VERSION"
           docker run --rm "aheadloop:${VERSION}-amd64" version
           test "$(docker image inspect -f '{{.Config.User}}' "aheadloop:${VERSION}-amd64")" = 65532:65532
           helm lint "dist/aheadloop-${VERSION}.tgz" --set image.digest="sha256:$(printf '0%.0s' $(seq 64))" \
