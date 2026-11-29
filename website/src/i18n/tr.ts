@@ -34,10 +34,10 @@ export const tr: Copy = {
   home: {
     eyebrow: 'Ajanlar için doğrulama altyapısı',
     title: 'Kodlama ajanları için <span>sürekli doğrulama.</span>',
-    lead: 'Ajanlar çalışırken kodu doğrulayın, yürütmeyi paylaşılan altyapıda koordine edin ve güvenilir doğrulama kanıtını CI’a taşıyın. Aheadloop, ajanın her değişikliğinde derlemeyi, testleri ve linter’ları kendi makinenizde ya da yönettiğiniz worker’larda çalıştırır; ajan hâlâ çalışırken neyin bozulduğunu söyler ve ajan “bitti” demeden önce teslim edilecek kodun tam kendisini bir kez daha kontrol eder.',
+    lead: 'Ajanlar çalışırken kodu doğrulayın, yürütmeyi paylaşılan altyapıda koordine edin ve güvenilir doğrulama kanıtını CI’a taşıyın. Aheadloop, ajan çalışırken değişikliklerinin anlık görüntüleri üzerinde derlemeyi, testleri ve linter’ları kendi makinenizde ya da yönettiğiniz worker’larda çalıştırır; ajan hâlâ çalışırken neyin bozulduğunu söyler ve ajan “bitti” demeden önce teslim edilecek kodun tam kendisini bir kez daha kontrol eder.',
     ctaStart: 'Başlarken',
     ctaEvidence: 'Kanıtları gör',
-    meta: 'Kendi altyapınızda · Claude Code, Codex ve her CLI ajanıyla · erken alfa',
+    meta: 'Kendi altyapınızda · Claude Code ve Codex hook’ları, diğer ajanlar komut satırıyla · erken alfa',
 
     loopsTitle: 'İki döngü',
     loopsCaption:
@@ -61,11 +61,7 @@ export const tr: Copy = {
     diffTitle: 'Aynı ajan, aynı kontroller. Farklı an.',
     diffCols: ['', 'Klasik CI', 'Aheadloop'],
     diffRows: [
-      [
-        'Kontroller ne zaman çalışır',
-        'Bir commit push edildikten sonra',
-        'Ajanın her değişikliğinde',
-      ],
+      ['Kontroller ne zaman çalışır', 'Bir commit push edildikten sonra', 'Ajan çalışırken'],
       ['Ne kontrol edilir', 'Bir commit', 'Çalışma kopyası, commit edilmemiş dosyalar dahil'],
       ['Hatayı kim duyar', 'Pipeline’ı açan kişi', 'Ajan, hâlâ çalışırken'],
       ['“Geçti” ne demek', 'O commit bir ara geçmiş', 'Bu içerik, tam şu an geçti'],
@@ -87,7 +83,7 @@ export const tr: Copy = {
     pillars: [
       {
         title: 'Kontroller işi takip eder',
-        text: 'Her değişikliğin, commit edilmemiş dosyalar dahil anlık görüntüsü alınır ve arka planda doğrulanır. Commit yok, push yok, başlamak için beklemek yok.',
+        text: 'Ajanın düzenlemeleri durulduğunda çalışma kopyasının, commit edilmemiş dosyalar dahil anlık görüntüsü alınır ve arka planda doğrulanır; eskimiş istekler yenileriyle değiştirilir. Commit yok, push yok, başlamak için beklemek yok.',
       },
       {
         title: 'Ajanlar çarpışmaz',
@@ -156,7 +152,7 @@ export const tr: Copy = {
 
     sessionTitle: 'Bir oturum',
     sessionCaption:
-      'Örnek bir oturum. Ajan hiçbir zaman bir pipeline için durmaz; yalnızca bir kez, son kod için bekler.',
+      'Örnek bir oturum. Kontroller çalışırken ajan çalışmaya devam eder; “bitti” demeden önce son kod için bekler.',
     story: {
       agent: 'Ajan',
       writing: 'kod yazıyor',
@@ -171,7 +167,7 @@ export const tr: Copy = {
       steps: [
         {
           title: 'Kontroller kendiliğinden başlar',
-          text: 'Ajanın her değişikliği arka planda doğrulanır.',
+          text: 'Ajanın düzenlemeleri, durulduklarında arka planda doğrulanır.',
         },
         {
           title: 'Hatalar anında geri gelir',
@@ -194,7 +190,7 @@ export const tr: Copy = {
     arch: {
       machine: 'Makineniz',
       agents: 'Kodlama ajanları',
-      agentsSub: 'Claude Code · Codex · her CLI ajanı',
+      agentsSub: 'Claude Code · Codex · diğer CLI ajanları',
       hooks: 'hook’lar / CLI',
       daemon: 'aheadloop servisi',
       daemonSub: 'görüntüler · kuyruk · kanıt · kapılar',
@@ -281,7 +277,7 @@ export const tr: Copy = {
         name: 'Diğer tüm ajanlar',
         text: '<code>verify --async</code>, <code>wait</code>, <code>feedback</code> ve <code>gate</code> kullanın. <code>AGENTS.md</code> dosyasına yönetilen bir talimat bloğu yazılır.',
         cmd: 'aheadloop integration install generic',
-        tested: 'AGENTS.md okuyan her CLI ajanı için',
+        tested: 'Belirli bir ajanla denenmedi',
       },
     ],
 

@@ -49,10 +49,10 @@ export const en = {
   home: {
     eyebrow: 'Agentic verification infrastructure',
     title: 'Continuous verification <span>for coding agents.</span>',
-    lead: 'Verify code while agents work, coordinate execution across shared infrastructure, and carry trusted verification evidence into CI. Aheadloop runs your build, tests and linters on every change an agent makes, on your own machine or on workers you run, tells the agent what broke while it is still working, and checks the exact code once more before it says it is done.',
+    lead: 'Verify code while agents work, coordinate execution across shared infrastructure, and carry trusted verification evidence into CI. Aheadloop runs your build, tests and linters while an agent works, on snapshots of its changes, on your own machine or on workers you run, tells the agent what broke while it is still working, and checks the exact code once more before it says it is done.',
     ctaStart: 'Get started',
     ctaEvidence: 'See the evidence',
-    meta: 'Self-hosted · works with Claude Code, Codex and any CLI agent · early alpha',
+    meta: 'Self-hosted · Claude Code and Codex hooks, other agents through the CLI · early alpha',
 
     loopsTitle: 'Two loops',
     loopsCaption:
@@ -76,7 +76,7 @@ export const en = {
     diffTitle: 'Same agent, same checks. Different moment.',
     diffCols: ['', 'Classic CI', 'Aheadloop'],
     diffRows: [
-      ['When checks run', 'After a commit is pushed', 'On every change the agent makes'],
+      ['When checks run', 'After a commit is pushed', 'While the agent works'],
       ['What is checked', 'A commit', 'The working copy, uncommitted files included'],
       [
         'Who hears about a failure',
@@ -106,7 +106,7 @@ export const en = {
     pillars: [
       {
         title: 'Checks follow the work',
-        text: 'Every change is snapshotted, uncommitted files included, and verified in the background. No commit, no push, no waiting to start.',
+        text: 'When the agent’s edits settle, the working copy is snapshotted, uncommitted files included, and verified in the background; outdated requests are superseded. No commit, no push, no waiting to start.',
       },
       {
         title: 'Agents don’t collide',
@@ -175,7 +175,7 @@ export const en = {
 
     sessionTitle: 'One session',
     sessionCaption:
-      'An example session. The agent never stops to wait for a pipeline; it waits once, for the final code.',
+      'An example session. The agent keeps working while checks run, and waits for the final code before it reports done.',
     story: {
       agent: 'Agent',
       writing: 'writing code',
@@ -190,7 +190,7 @@ export const en = {
       steps: [
         {
           title: 'Checks start on their own',
-          text: 'Each change the agent makes is verified in the background.',
+          text: 'The agent’s edits are verified in the background once they settle.',
         },
         {
           title: 'Failures come back at once',
@@ -213,7 +213,7 @@ export const en = {
     arch: {
       machine: 'Your machine',
       agents: 'Coding agents',
-      agentsSub: 'Claude Code · Codex · any CLI agent',
+      agentsSub: 'Claude Code · Codex · other CLI agents',
       hooks: 'hooks / CLI',
       daemon: 'aheadloop daemon',
       daemonSub: 'snapshots · queue · evidence · gates',
@@ -296,7 +296,7 @@ export const en = {
         name: 'Any other agent',
         text: 'Use <code>verify --async</code>, <code>wait</code>, <code>feedback</code> and <code>gate</code>. A managed instructions block is written to <code>AGENTS.md</code>.',
         cmd: 'aheadloop integration install generic',
-        tested: 'For any CLI agent that reads AGENTS.md',
+        tested: 'Not exercised with a specific agent',
       },
     ],
 
